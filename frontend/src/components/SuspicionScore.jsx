@@ -1,5 +1,5 @@
 import { Badge, Flex, Text } from "@radix-ui/themes";
-import { riskLabel, riskTone } from "../lib/format";
+import { riskLabel, riskTone, riskVariant } from "../lib/format";
 
 /**
  * The headline form of the score, for a single session a proctor is
@@ -18,7 +18,7 @@ export default function SuspicionScore({ score, level, size = "md" }) {
       >
         {score}
       </Text>
-      <Badge color={tone} variant="soft" size={size === "lg" ? "2" : "1"}>
+      <Badge color={tone} variant={riskVariant(level)} size={size === "lg" ? "2" : "1"}>
         {riskLabel(level)}
       </Badge>
     </Flex>

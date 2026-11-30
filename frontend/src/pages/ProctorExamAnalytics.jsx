@@ -71,12 +71,12 @@ export default function ProctorExamAnalytics() {
         <Stat
           label="Suspicious pairs"
           value={data.suspicious_pairs.length}
-          tone={data.suspicious_pairs.length > 0 ? "amber" : undefined}
+          tone={data.suspicious_pairs.length > 0 ? "red" : undefined}
         />
         <Stat
           label="Flagged students"
           value={flagged.length}
-          tone={flagged.length > 0 ? "amber" : undefined}
+          tone={flagged.length > 0 ? "red" : undefined}
         />
       </Grid>
 
@@ -123,7 +123,7 @@ export default function ProctorExamAnalytics() {
                   <Table.Cell align="right">
                     <Tooltip content="Standard deviations above the cohort mean">
                       <Badge
-                        color={p.z_score >= 3 ? "red" : "amber"}
+                        color={p.z_score >= 3 ? "red" : "gray"}
                         variant="soft"
                         size="1"
                       >
@@ -179,7 +179,7 @@ export default function ProctorExamAnalytics() {
                   </Text>
                   <Flex gap="1" wrap="wrap">
                     {questions.map((q) => (
-                      <Badge key={q} color="amber" variant="soft" size="1">
+                      <Badge key={q} color="gray" variant="soft" size="1">
                         <span className="vg-num">Q{q}</span>
                       </Badge>
                     ))}

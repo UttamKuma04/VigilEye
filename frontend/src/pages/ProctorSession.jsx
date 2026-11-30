@@ -145,7 +145,7 @@ export default function ProctorSession() {
         description={session.exam}
         badge={
           pending > 0 ? (
-            <Badge color="amber" variant="soft" size="2">
+            <Badge color="red" variant="soft" size="2">
               {pending} awaiting your decision
             </Badge>
           ) : (
@@ -255,7 +255,7 @@ export default function ProctorSession() {
                       style={{
                         width: `${(score / breakdownTotal) * 100}%`,
                         height: "100%",
-                        background: "var(--amber-9)",
+                        background: "var(--red-8)",
                       }}
                     />
                   </Box>
@@ -337,7 +337,7 @@ export default function ProctorSession() {
                     .map((i) => humanize(i.check))
                     .join(", ")}
                 >
-                  <Badge color="amber" variant="soft" size="1">
+                  <Badge color="gray" variant="soft" size="1">
                     {session.environment_check.issues.length} issue
                     {session.environment_check.issues.length === 1 ? "" : "s"}
                   </Badge>
@@ -350,7 +350,7 @@ export default function ProctorSession() {
               explanation for a pile of vision flags, so say it plainly
               rather than leaving it as a badge to interpret. */}
           {session.environment_check && !session.environment_check.passed && (
-            <Callout.Root color="amber" variant="surface" size="1" mt="3">
+            <Callout.Root color="gray" variant="surface" size="1" mt="3">
               <Callout.Icon>
                 <ExclamationTriangleIcon />
               </Callout.Icon>

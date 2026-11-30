@@ -29,16 +29,16 @@ export default function StatusAlerts({ camera, microphone, connected }) {
       p="2"
       style={{
         borderRadius: "var(--radius-2)",
-        background: "var(--amber-a3)",
+        background: "var(--red-a3)",
       }}
       role="status"
     >
       {problems.map((text) => (
         <Flex key={text} align="center" gap="2">
-          <Box flexShrink="0" style={{ color: "var(--amber-11)", display: "flex" }}>
+          <Box flexShrink="0" style={{ color: "var(--red-11)", display: "flex" }}>
             <ExclamationTriangleIcon width="13" height="13" />
           </Box>
-          <Text size="1" style={{ color: "var(--amber-12)" }}>
+          <Text size="1" style={{ color: "var(--red-12)" }}>
             {text}
           </Text>
         </Flex>

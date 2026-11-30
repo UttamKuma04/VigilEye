@@ -193,7 +193,7 @@ export default function EventTimeline({ events, onReview }) {
  */
 function Certainty({ value }) {
   const pct = Math.round((value ?? 0) * 100);
-  const tone = pct >= 80 ? "var(--gray-11)" : pct >= 50 ? "var(--amber-9)" : "var(--gray-8)";
+  const tone = pct >= 80 ? "var(--gray-11)" : pct >= 50 ? "var(--gray-10)" : "var(--gray-8)";
 
   return (
     <Tooltip content={`Detector confidence ${pct}%`}>

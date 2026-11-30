@@ -22,7 +22,7 @@ export default function QuestionCard({ question, index, total, selected, onSelec
           <span className="vg-tnum">{total}</span>
         </Text>
         {!selected && (
-          <Text size="1" color="amber" weight="medium">
+          <Text size="1" color="gray" weight="medium">
             Not answered
           </Text>
         )}

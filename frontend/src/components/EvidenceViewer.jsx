@@ -255,8 +255,8 @@ export default function EvidenceViewer({ frames, label, startedAt, open, onOpenC
                     i === index
                       ? "var(--accent-9)"
                       : f.order < 0
-                      ? "var(--gray-a6)"
-                      : "var(--amber-a7)",
+                      ? "var(--gray-a5)"
+                      : "var(--gray-a10)",
                 }}
               />
             ))}

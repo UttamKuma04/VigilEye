@@ -12,14 +12,17 @@ function format(ms) {
 }
 
 /**
- * Warms from neutral to amber at five minutes and red at one, so time
- * pressure is visible without a student having to watch the clock. Mono
+ * Time pressure shown by strength, not by hue: quiet until five minutes
+ * remain, then a soft red, then a solid one inside the last minute. Mono
  * tabular digits keep it from jittering every second.
  */
 function toneFor(ms) {
-  if (ms <= 60_000) return "red";
-  if (ms <= 300_000) return "amber";
+  if (ms <= 300_000) return "red";
   return "gray";
+}
+
+function emphasisFor(ms) {
+  return ms <= 60_000 ? "solid" : "soft";
 }
 
 export default function ExamTimer({ endsAt, onExpire }) {
@@ -40,7 +43,7 @@ export default function ExamTimer({ endsAt, onExpire }) {
   return (
     <Badge
       size="3"
-      variant="soft"
+      variant={emphasisFor(remaining)}
       color={toneFor(remaining)}
       aria-label={`Time remaining ${format(remaining)}`}
     >

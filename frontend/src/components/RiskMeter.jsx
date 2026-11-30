@@ -1,5 +1,5 @@
 import { Flex, Text } from "@radix-ui/themes";
-import { RISK_MAX, riskLabel, riskTone } from "../lib/format";
+import { RISK_MAX, riskColorVar, riskLabel } from "../lib/format";
 
 const TICKS = 10;
 
@@ -10,7 +10,6 @@ const TICKS = 10;
  * digits second.
  */
 export default function RiskMeter({ score = 0, level = "NORMAL", showValue = true }) {
-  const tone = riskTone(level);
   const safeScore = Math.max(0, Math.round(score || 0));
   const filled = Math.min(TICKS, Math.ceil((safeScore / RISK_MAX) * TICKS));
 
@@ -18,7 +17,7 @@ export default function RiskMeter({ score = 0, level = "NORMAL", showValue = tru
     <Flex align="center" gap="2">
       <div
         className="vg-meter"
-        style={{ "--tick-color": `var(--${tone}-9)` }}
+        style={{ "--tick-color": riskColorVar(level) }}
         role="img"
         aria-label={`Suspicion score ${safeScore} of ${RISK_MAX} — ${riskLabel(level)} risk`}
       >

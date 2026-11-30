@@ -55,7 +55,7 @@ export default function QualityCheckOverlay({ checking, result, onContinue }) {
                     p="2"
                     style={{
                       borderRadius: "var(--radius-2)",
-                      background: "var(--amber-a3)",
+                      background: "var(--gray-a3)",
                     }}
                   >
                     <Box
@@ -65,10 +65,10 @@ export default function QualityCheckOverlay({ checking, result, onContinue }) {
                         width: 6,
                         height: 6,
                         borderRadius: "50%",
-                        background: "var(--amber-9)",
+                        background: "var(--gray-9)",
                       }}
                     />
-                    <Text size="2" style={{ color: "var(--amber-12)" }}>
+                    <Text size="2" style={{ color: "var(--gray-12)" }}>
                       {issue.message}
                     </Text>
                   </Flex>

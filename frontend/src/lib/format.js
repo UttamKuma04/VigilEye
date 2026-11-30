@@ -76,15 +76,34 @@ export const RISK_THRESHOLDS = { MEDIUM: 30, HIGH: 60 };
 export const RISK_MAX = 100;
 
 /**
- * NORMAL is deliberately gray, not green. A triage list works by letting
- * the eye skip everything that needs no attention — painting two thirds of
- * the table green defeats that, and green also overclaims ("verified
- * honest") about a score that only means "nothing flagged yet".
+ * Severity is expressed as intensity within one hue, not as a change of hue.
+ *
+ * A gray/amber/red traffic light is the default dashboard idiom and it has
+ * two problems: the amber tier reads as decorative rather than meaningful,
+ * and three competing hues make a dense table look busy before any data is
+ * in it. One hue at two strengths keeps "worth a look" and "deal with this"
+ * clearly apart while the table stays monochrome until something is wrong.
+ *
+ * NORMAL is deliberately gray, not green. A triage list works by letting the
+ * eye skip everything that needs no attention — painting two thirds of the
+ * table green defeats that, and green also overclaims ("verified honest")
+ * about a score that only means "nothing flagged yet".
  */
 export function riskTone(level) {
-  if (level === "HIGH") return "red";
-  if (level === "MEDIUM") return "amber";
+  if (level === "HIGH" || level === "MEDIUM") return "red";
   return "gray";
+}
+
+/** Badge/text weight for a level: medium whispers, high speaks. */
+export function riskVariant(level) {
+  return level === "HIGH" ? "solid" : "soft";
+}
+
+/** Meter tick colour. The step carries the severity, the hue stays put. */
+export function riskColorVar(level) {
+  if (level === "HIGH") return "var(--red-10)";
+  if (level === "MEDIUM") return "var(--red-8)";
+  return "var(--gray-8)";
 }
 
 export function riskLabel(level) {
@@ -100,7 +119,9 @@ export function statusTone(status) {
     case "ACTIVE":
       return "jade";
     case "AUTO_SUBMITTED":
-      return "amber";
+      // A timed-out paper is a fact about the clock, not a warning about
+      // the student. Colouring it drew the eye to the wrong rows.
+      return "gray";
     case "TERMINATED":
       return "red";
     default:
@@ -127,8 +148,7 @@ export function statusLabel(status) {
 
 export function reviewTone(status) {
   if (status === "CONFIRMED") return "red";
-  if (status === "DISMISSED") return "gray";
-  return "amber";
+  return "gray";
 }
 
 /* Time ---------------------------------------------------------------- */

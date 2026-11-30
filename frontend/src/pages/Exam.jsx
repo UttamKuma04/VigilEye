@@ -359,7 +359,7 @@ export default function Exam() {
       {calibrated && !showLivenessOverlay && fullscreenExited && (
         <OverlayShell>
           <Flex direction="column" align="center" gap="3">
-            <Box style={{ color: "var(--amber-11)", display: "flex" }}>
+            <Box style={{ color: "var(--red-11)", display: "flex" }}>
               <ExclamationTriangleIcon width="22" height="22" />
             </Box>
             <Text as="div" size="3" weight="bold" align="center">
@@ -378,7 +378,7 @@ export default function Exam() {
 
       <Container size="4" px="5" py="5" flexGrow="1">
         {warning && (
-          <Callout.Root color="amber" variant="surface" size="2" mb="4">
+          <Callout.Root color="red" variant="surface" size="2" mb="4">
             <Callout.Icon>
               <ExclamationTriangleIcon />
             </Callout.Icon>
@@ -538,7 +538,7 @@ function SubmitButton({ unanswered, submitting, onConfirm }) {
             </Button>
           </AlertDialog.Cancel>
           <AlertDialog.Action>
-            <Button color={unanswered > 0 ? "amber" : undefined} onClick={onConfirm}>
+            <Button onClick={onConfirm}>
               Submit now
             </Button>
           </AlertDialog.Action>

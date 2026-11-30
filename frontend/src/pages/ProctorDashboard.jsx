@@ -185,12 +185,12 @@ function SummaryStrip({ counts }) {
         <Separator orientation="vertical" size="2" />
 
         <Stat label="Normal" value={counts.NORMAL || 0} />
-        <Stat label="Medium" value={counts.MEDIUM || 0} tone="amber" />
+        <Stat label="Medium" value={counts.MEDIUM || 0} tone="red" />
         <Stat label="High" value={counts.HIGH || 0} tone="red" />
 
         <Separator orientation="vertical" size="2" />
 
-        <Stat label="Disconnected" value={counts.disconnected} tone="amber" />
+        <Stat label="Disconnected" value={counts.disconnected} />
       </Flex>
     </Card>
   );
@@ -239,7 +239,7 @@ function LiveIndicator({ live }) {
         <Box
           className="vg-pulse"
           data-live={live}
-          style={{ color: live ? "var(--jade-9)" : "var(--amber-9)" }}
+          style={{ color: live ? "var(--jade-9)" : "var(--red-9)" }}
           aria-hidden="true"
         />
         <Text size="1" color="gray">

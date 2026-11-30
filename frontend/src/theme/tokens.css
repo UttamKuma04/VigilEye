@@ -291,7 +291,7 @@ body {
 }
 
 .vg-console tr[data-risk="MEDIUM"] td:first-child {
-  box-shadow: inset 2px 0 0 var(--amber-9);
+  box-shadow: inset 2px 0 0 var(--red-8);
 }
 
 /* Summary strip ------------------------------------------------------ */
