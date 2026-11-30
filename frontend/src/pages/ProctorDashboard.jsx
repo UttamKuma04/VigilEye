@@ -8,6 +8,7 @@ import {
   Table,
   Text,
   Tooltip,
+  VisuallyHidden,
 } from "@radix-ui/themes";
 import { useEffect, useRef, useState } from "react";
 import AppShell from "../components/AppShell";
@@ -150,7 +151,9 @@ export default function ProctorDashboard() {
                 <Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell>
                 <Table.ColumnHeaderCell>Suspicion</Table.ColumnHeaderCell>
                 <Table.ColumnHeaderCell align="right">Peak</Table.ColumnHeaderCell>
-                <Table.ColumnHeaderCell align="right">Link</Table.ColumnHeaderCell>
+                <Table.ColumnHeaderCell align="right">
+                  <VisuallyHidden>Open session</VisuallyHidden>
+                </Table.ColumnHeaderCell>
               </Table.Row>
             </Table.Header>
             <Table.Body>

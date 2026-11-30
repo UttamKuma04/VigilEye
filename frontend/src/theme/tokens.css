@@ -263,15 +263,12 @@ body {
   color: var(--gray-10);
 }
 
-/* The header stays put under the topbar while a long list scrolls — a
-   proctor should never have to scroll back up to remember which column
-   holds the peak score. */
-.vg-console thead th {
-  position: sticky;
-  top: 60px;
-  z-index: 1;
-  background: var(--color-panel-solid);
-}
+/* No sticky header here. Radix sets overflow:hidden on both .rt-TableRoot
+   and .rt-TableRootTable, which makes the table container — not the
+   viewport — the scrollport for a sticky descendant. A `top` offset is then
+   measured from the table's own top and pushes the header *down* over the
+   first rows, and since that container never scrolls, the header could not
+   have stuck to anything anyway. */
 
 /* The only decoration in the table, and it is load-bearing: a red edge on
    the rows that need a decision. Everything else stays monochrome so this
