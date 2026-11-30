@@ -26,7 +26,7 @@ import { LogoMark } from "../components/Logo";
 import { ErrorPanel, LoadingPanel } from "../components/PageState";
 import QualityCheckOverlay from "../components/QualityCheckOverlay";
 import QuestionCard, { QuestionRail } from "../components/QuestionCard";
-import StatusIndicators from "../components/StatusIndicators";
+import StatusAlerts from "../components/StatusAlerts";
 import WatcherFace from "../components/WatcherFace";
 import { checkVirtualCamera, startBrowserMonitor } from "../services/browserMonitor";
 import { getAnswers, getSession, saveAnswer, submitExam } from "../services/exams";
@@ -461,19 +461,14 @@ export default function Exam() {
                   />
                 </div>
 
-                <StatusIndicators
+                {/* Silent unless something is actually wrong. The avatar
+                    already reports whether the student is visible, and the
+                    monitoring terms were set out in full at enrolment. */}
+                <StatusAlerts
                   camera={deviceStatus.camera}
                   microphone={deviceStatus.microphone}
                   connected={connected}
-                  faceVisible={faceVisible}
                 />
-
-                <Separator size="4" />
-
-                <Text size="1" color="gray">
-                  Nothing is recorded continuously. Frames are kept only around
-                  a flagged moment, and a person reviews each one.
-                </Text>
               </Flex>
             </Card>
           </Box>
