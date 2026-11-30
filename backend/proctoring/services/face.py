@@ -5,9 +5,9 @@ import numpy as np
 class FaceService:
     """OpenCV YuNet (detection) + SFace (recognition/embedding)."""
 
-    def __init__(self, yunet_path, sface_path):
+    def __init__(self, yunet_path, sface_path, score_threshold=0.7):
         self.detector = cv2.FaceDetectorYN.create(
-            str(yunet_path), "", (640, 480), 0.9, 0.3, 5000
+            str(yunet_path), "", (640, 480), score_threshold, 0.3, 5000
         )
         self.recognizer = cv2.FaceRecognizerSF.create(str(sface_path), "")
 

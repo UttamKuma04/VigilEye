@@ -10,12 +10,21 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
 # opencv and mediapipe link against these even when no window is ever opened:
-# libGL + libglib for cv2, libgomp for the ONNX / torch thread pools.
+# libGL + libglib for cv2, libgomp for the ONNX / torch thread pools, and
+# libEGL + libGLESv2 for MediaPipe's C bindings.
+#
+# Do not drop libegl1/libgles2. Without them MediaPipe's FaceLandmarker fails
+# to load with "libEGL.so.1: cannot open shared object file", which
+# engine.analyze_frame swallows into gaze=None — silently disabling gaze
+# tracking, calibration, the liveness challenge and lip-movement speaker
+# attribution, with nothing in the logs to show for it.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       libgl1 \
       libglib2.0-0 \
       libgomp1 \
+      libegl1 \
+      libgles2 \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

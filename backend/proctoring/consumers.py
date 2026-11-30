@@ -1,5 +1,6 @@
 import asyncio
 import json
+import logging
 import random
 import statistics
 import time
@@ -16,6 +17,12 @@ from . import engine, events, thresholds
 from .services import quality as quality_service
 from .services.audio import AudioService
 from .session_state import ACTIVE_SESSIONS, SessionState
+
+logger = logging.getLogger(__name__)
+
+# Once-only guard: the frame path runs at 1 fps, so an unconditional log
+# would drown the output for a fault that is reported perfectly well once.
+_frame_failure_logged = False
 
 PROCTOR_GROUP = "proctors"
 
@@ -330,7 +337,17 @@ class ExamConsumer(AsyncWebsocketConsumer):
                     payload, embedding_arg, run_gaze, run_quality,
                 )
             except Exception:
-                return  # one bad frame must never take down the session
+                # One bad frame must never take down the session, but a frame
+                # path that fails every time means the student is effectively
+                # unmonitored, so say so once instead of never.
+                global _frame_failure_logged
+                if not _frame_failure_logged:
+                    _frame_failure_logged = True
+                    logger.exception(
+                        "Frame analysis failed; this session is not being "
+                        "analysed. Reported once per process."
+                    )
+                return
 
             if run_identity:
                 state.last_identity_check = now

@@ -16,6 +16,20 @@ CALIBRATION_SECONDS = 5
 YAW_LIMIT_DEG = 25
 PITCH_LIMIT_DEG = 20
 GAZE_BLENDSHAPE_LIMIT = 0.55
+
+# YuNet detection confidence. Measured on a 640x480 JPEG-q70 frame (what the
+# browser actually sends) across degraded conditions:
+#
+#   normal / dim / very dim / blurry / backlit .... 0.92 - 0.94
+#   far + dim + blur ............................. 0.891   <- missed at 0.90
+#   pure noise ................................... 0.112
+#   flat grey, black ............................. 0.000
+#
+# 0.90 left almost no headroom and dropped the hardest real frame entirely;
+# a dropped frame is invisible to the whole pipeline, so the student simply
+# looks absent. 0.70 detects every real case with a wide margin over noise.
+FACE_DETECT_SCORE_THRESHOLD = 0.7
+
 LOOK_AWAY_MONITOR_SECONDS = 2
 LOOK_AWAY_EVENT_SECONDS = 5
 

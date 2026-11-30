@@ -3,12 +3,22 @@ shared inference worker thread (INFERENCE_POOL) — models are loaded once,
 in that thread, and are never touched from any other thread.
 """
 
+import logging
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
 import cv2
 import numpy as np
 from django.conf import settings
+
+logger = logging.getLogger(__name__)
+
+# Detector failures are swallowed per-frame by design — one bad frame must
+# never end a session. But a detector that is broken for *every* frame is a
+# silent, total loss of a feature, so report the first occurrence. Logging at
+# 1 fps forever would bury everything else, hence the once-only flags.
+_gaze_failure_logged = False
+_quality_failure_logged = False
 
 from . import thresholds
 from .services import quality
@@ -36,7 +46,11 @@ def get_face_service():
     if _face_service is None:
         with _lock:
             if _face_service is None:
-                _face_service = FaceService(settings.YUNET_MODEL, settings.SFACE_MODEL)
+                _face_service = FaceService(
+                    settings.YUNET_MODEL,
+                    settings.SFACE_MODEL,
+                    thresholds.FACE_DETECT_SCORE_THRESHOLD,
+                )
     return _face_service
 
 
@@ -89,12 +103,28 @@ def analyze_frame(payload: bytes, enrolled_embedding=None, run_gaze=False, run_q
                 rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
                 result["gaze"] = get_gaze_service().analyze(rgb)
             except Exception:
+                global _gaze_failure_logged
+                if not _gaze_failure_logged:
+                    _gaze_failure_logged = True
+                    logger.exception(
+                        "Gaze analysis failed. Calibration, looking-away "
+                        "detection, the liveness challenge and lip-movement "
+                        "speaker attribution are all disabled while this "
+                        "persists. Reported once per process."
+                    )
                 result["gaze"] = None
 
         if run_quality:
             try:
                 result["quality"] = quality.measure(img, largest[:4])
             except Exception:
+                global _quality_failure_logged
+                if not _quality_failure_logged:
+                    _quality_failure_logged = True
+                    logger.exception(
+                        "Camera-quality measurement failed; the pre-exam check "
+                        "will fall back to its timeout. Reported once."
+                    )
                 result["quality"] = None
 
     return result
