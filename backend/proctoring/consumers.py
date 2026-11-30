@@ -384,13 +384,13 @@ class ExamConsumer(AsyncWebsocketConsumer):
                 await self.send(text_data=json.dumps(
                     {"type": "warning", "message": "Face not detected. Please remain visible to the camera."}
                 ))
-            await self.send(text_data=json.dumps({"type": "status", "face": "NOT_DETECTED"}))
+            await self.send(text_data=json.dumps({"type": "face_status", "face": "NOT_DETECTED"}))
         else:
             if state.face_missing_event_open:
                 state.face_missing_event_open = False
                 await self._emit_close("FACE_NOT_DETECTED")
             state.face_missing_since = None
-            await self.send(text_data=json.dumps({"type": "status", "face": "DETECTED"}))
+            await self.send(text_data=json.dumps({"type": "face_status", "face": "DETECTED"}))
 
         state.recent_face_counts.append(face_count)
         state.face_multi_active = (
@@ -762,6 +762,8 @@ class ExamConsumer(AsyncWebsocketConsumer):
             else:
                 await self._emit_close("MIC_DISABLED")
 
+        # Device health only. Face presence goes out as "face_status" — a
+        # client must never have to guess which fields a message carries.
         await self.send(text_data=json.dumps({
             "type": "status",
             "camera": "DISABLED" if state.camera_disabled else "OK",

@@ -40,6 +40,13 @@ const HEARTBEAT_MS = 5000;
 // spinner in front of an exam they are being timed on.
 const QUALITY_CHECK_CLIENT_TIMEOUT_MS = 30000;
 
+// Warnings are one-shot: the server says "face not detected" but never
+// sends a matching "all clear". Without an expiry the first transient
+// warning sits on screen for the rest of the exam, long after the student
+// has fixed it. A persistent condition re-sends every second, which keeps
+// refreshing the timer, so a real problem stays visible.
+const WARNING_VISIBLE_MS = 8000;
+
 function displayLetterFor(question, canonicalOption) {
   if (!canonicalOption || !question.display_to_canonical) return undefined;
   return Object.entries(question.display_to_canonical).find(
@@ -54,9 +61,13 @@ export default function Exam() {
   const [answers, setAnswers] = useState({});
   const [index, setIndex] = useState(0);
   const [error, setError] = useState("");
-  const [warning, setWarning] = useState("");
+  const [warning, setWarning] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [deviceStatus, setDeviceStatus] = useState({ camera: "OK", microphone: "OK" });
+  // null until the first frame has been analysed — "unknown" is not the same
+  // as "not in frame", and showing a red light before we have looked would be
+  // a lie at the most anxious moment of the exam.
+  const [faceVisible, setFaceVisible] = useState(null);
   const [connected, setConnected] = useState(false);
 
   const [needsPreChecks, setNeedsPreChecks] = useState(false);
@@ -82,6 +93,12 @@ export default function Exam() {
   useEffect(() => {
     questionShownAtRef.current = Date.now();
   }, [index]);
+
+  useEffect(() => {
+    if (!warning) return undefined;
+    const timer = setTimeout(() => setWarning(null), WARNING_VISIBLE_MS);
+    return () => clearTimeout(timer);
+  }, [warning]);
 
   useEffect(() => {
     if (!qualityChecking) return undefined;
@@ -138,9 +155,18 @@ export default function Exam() {
         onStatusChange: (status) => setConnected(status === "CONNECTED"),
         onMessage: (msg) => {
           if (msg.type === "status") {
-            setDeviceStatus({ camera: msg.camera, microphone: msg.microphone });
+            // Merge rather than replace. Replacing is what made the camera and
+            // microphone indicators flap: any message that didn't carry those
+            // keys set them to undefined, which reads as "not detected".
+            setDeviceStatus((prev) => ({
+              ...prev,
+              ...(msg.camera !== undefined && { camera: msg.camera }),
+              ...(msg.microphone !== undefined && { microphone: msg.microphone }),
+            }));
+          } else if (msg.type === "face_status") {
+            setFaceVisible(msg.face === "DETECTED");
           } else if (msg.type === "warning") {
-            setWarning(msg.message);
+            setWarning({ text: msg.message, at: Date.now() });
           } else if (msg.type === "calibration_complete") {
             setCalibrated(true);
             setCalibrationError("");
@@ -344,7 +370,7 @@ export default function Exam() {
             <Callout.Icon>
               <ExclamationTriangleIcon />
             </Callout.Icon>
-            <Callout.Text>{warning}</Callout.Text>
+            <Callout.Text>{warning.text}</Callout.Text>
           </Callout.Root>
         )}
 
@@ -423,6 +449,7 @@ export default function Exam() {
                   camera={deviceStatus.camera}
                   microphone={deviceStatus.microphone}
                   connected={connected}
+                  faceVisible={faceVisible}
                 />
 
                 <Separator size="4" />
