@@ -60,7 +60,13 @@ class ProctorSessionEventsView(generics.ListAPIView):
     serializer_class = SuspiciousEventSerializer
 
     def get_queryset(self):
-        return SuspiciousEvent.objects.filter(session_id=self.kwargs["pk"]).order_by("-started_at")
+        # Without the prefetch this is one query per event just to list its
+        # evidence ids — and strips are now up to 20 frames each.
+        return (
+            SuspiciousEvent.objects.filter(session_id=self.kwargs["pk"])
+            .prefetch_related("evidence")
+            .order_by("-started_at")
+        )
 
 
 class ProctorSnapshotView(APIView):

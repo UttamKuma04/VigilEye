@@ -274,6 +274,18 @@ body {
   border-radius: var(--radius-2);
   overflow: hidden;
   background: var(--gray-3);
+  transition: box-shadow 140ms ease, transform 140ms ease;
+}
+
+/* It is a button now — say so before the proctor has to guess. */
+.vg-evidence:hover {
+  transform: scale(1.04);
+  box-shadow: 0 0 0 2px var(--accent-8);
+}
+
+.vg-evidence:focus-visible {
+  outline: 2px solid var(--focus-8);
+  outline-offset: 2px;
 }
 
 .vg-evidence-frame {

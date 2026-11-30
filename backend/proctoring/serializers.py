@@ -25,6 +25,7 @@ class ProctorSessionSerializer(serializers.ModelSerializer):
 class SuspiciousEventSerializer(serializers.ModelSerializer):
     evidence_id = serializers.SerializerMethodField()
     evidence_ids = serializers.SerializerMethodField()
+    evidence_frames = serializers.SerializerMethodField()
 
     class Meta:
         model = SuspiciousEvent
@@ -33,7 +34,7 @@ class SuspiciousEventSerializer(serializers.ModelSerializer):
             "started_at", "ended_at", "duration_seconds", "metadata",
             "review_status", "reviewed_by", "reviewed_at", "review_note",
             "student_explanation", "explained_at",
-            "evidence_id", "evidence_ids",
+            "evidence_id", "evidence_ids", "evidence_frames",
         ]
 
     def get_evidence_id(self, obj):
@@ -41,7 +42,19 @@ class SuspiciousEventSerializer(serializers.ModelSerializer):
         return item.id if item else None
 
     def get_evidence_ids(self, obj):
-        return list(obj.evidence.values_list("id", flat=True))
+        # obj.evidence is prefetched by the view, so .all() costs no query and
+        # values_list would force a second one.
+        return [item.id for item in obj.evidence.all()]
+
+    def get_evidence_frames(self, obj):
+        """Frames with their position relative to the flag.
+
+        order < 0 is lead-in, order > 0 is what followed; there is no 0, the
+        flag falls between -1 and 1. Without this the viewer can only say
+        "frame 7 of 20", which tells a proctor nothing about whether they are
+        looking at the moment itself or the run-up to it.
+        """
+        return [{"id": item.id, "order": item.order} for item in obj.evidence.all()]
 
 
 class ReviewSerializer(serializers.Serializer):

@@ -106,7 +106,11 @@ export default function EventTimeline({ events, onReview }) {
               </Table.Cell>
 
               <Table.Cell>
-                <EvidenceStrip evidenceIds={e.evidence_ids || []} />
+                <EvidenceStrip
+                  frames={e.evidence_frames || []}
+                  label={eventLabel(e.event_type)}
+                  startedAt={e.started_at}
+                />
               </Table.Cell>
 
               <Table.Cell>
