@@ -3,14 +3,14 @@ import {
   Box,
   Card,
   Flex,
-  Grid,
   SegmentedControl,
+  Separator,
   Table,
   Text,
   Tooltip,
 } from "@radix-ui/themes";
 import { useEffect, useRef, useState } from "react";
-import AppShell, { PageHeading } from "../components/AppShell";
+import AppShell from "../components/AppShell";
 import { EmptyPanel, LoadingRows } from "../components/PageState";
 import StudentRow from "../components/StudentRow";
 import { listSessions } from "../services/proctor";
@@ -99,29 +99,19 @@ export default function ProctorDashboard() {
 
   return (
     <AppShell eyebrow="Proctor console" size="4" actions={<LiveIndicator live={wsConnected} />}>
-      <PageHeading
-        title="Live sessions"
-        description="Sorted by current suspicion score, so whatever needs you most is at the top. Open a session to see its flags and decide on them."
-      />
+      <Flex align="baseline" justify="between" gap="3" wrap="wrap" mb="3">
+        <Text size="5" weight="bold" style={{ letterSpacing: "-0.02em" }}>
+          Live sessions
+        </Text>
+        <Text size="1" color="gray">
+          Highest suspicion first
+        </Text>
+      </Flex>
 
-      <Grid columns={{ initial: "2", sm: "3", md: "5" }} gap="3" mb="5">
-        <Stat label="Sessions" value={counts.total} />
-        <Stat label="Normal" value={counts.NORMAL || 0} />
-        <Stat label="Medium risk" value={counts.MEDIUM || 0} tone="amber" />
-        <Stat label="High risk" value={counts.HIGH || 0} tone="red" />
-        <Stat
-          label="Disconnected"
-          value={counts.disconnected}
-          tone={counts.disconnected > 0 ? "amber" : undefined}
-        />
-      </Grid>
+      <SummaryStrip counts={counts} />
 
-      <Flex justify="between" align="center" gap="3" mb="3" wrap="wrap">
-        <SegmentedControl.Root
-          value={statusFilter}
-          onValueChange={setStatusFilter}
-          size="1"
-        >
+      <Flex justify="between" align="center" gap="3" mt="4" mb="2" wrap="wrap">
+        <SegmentedControl.Root value={statusFilter} onValueChange={setStatusFilter} size="1">
           {STATUS_FILTERS.map((f) => (
             <SegmentedControl.Item key={f.value} value={f.value}>
               {f.label}
@@ -129,14 +119,16 @@ export default function ProctorDashboard() {
           ))}
         </SegmentedControl.Root>
 
-        <Text size="1" color="gray">
-          Refreshes automatically
-        </Text>
+        {sessions !== null && (
+          <Text size="1" color="gray" className="vg-tnum">
+            {sorted.length} shown
+          </Text>
+        )}
       </Flex>
 
       {sessions === null ? (
         <Card size="3">
-          <LoadingRows rows={5} columns={6} label="Loading sessions" />
+          <LoadingRows rows={6} columns={6} label="Loading sessions" />
         </Card>
       ) : sorted.length === 0 ? (
         <EmptyPanel
@@ -149,38 +141,81 @@ export default function ProctorDashboard() {
           }
         />
       ) : (
-        <Table.Root variant="surface" size="1">
-          <Table.Header>
-            <Table.Row>
-              <Table.ColumnHeaderCell>Student</Table.ColumnHeaderCell>
-              <Table.ColumnHeaderCell>Exam</Table.ColumnHeaderCell>
-              <Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell>
-              <Table.ColumnHeaderCell>Suspicion now</Table.ColumnHeaderCell>
-              <Table.ColumnHeaderCell align="right">Peak</Table.ColumnHeaderCell>
-              <Table.ColumnHeaderCell>Connection</Table.ColumnHeaderCell>
-            </Table.Row>
-          </Table.Header>
-          <Table.Body>
-            {sorted.map((s) => (
-              <StudentRow key={s.id} session={s} />
-            ))}
-          </Table.Body>
-        </Table.Root>
+        <Box className="vg-console">
+          <Table.Root variant="surface" size="1">
+            <Table.Header>
+              <Table.Row>
+                <Table.ColumnHeaderCell>Student</Table.ColumnHeaderCell>
+                <Table.ColumnHeaderCell>Exam</Table.ColumnHeaderCell>
+                <Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell>
+                <Table.ColumnHeaderCell>Suspicion</Table.ColumnHeaderCell>
+                <Table.ColumnHeaderCell align="right">Peak</Table.ColumnHeaderCell>
+                <Table.ColumnHeaderCell align="right">Link</Table.ColumnHeaderCell>
+              </Table.Row>
+            </Table.Header>
+            <Table.Body>
+              {sorted.map((s) => (
+                <StudentRow key={s.id} session={s} />
+              ))}
+            </Table.Body>
+          </Table.Root>
+        </Box>
       )}
     </AppShell>
   );
 }
 
-function Stat({ label, value, tone }) {
+/**
+ * One line instead of five cards.
+ *
+ * A grid of equal tiles gives "0 high risk" the same weight as "4 high risk"
+ * and spends a third of the first screen doing it. Here the total anchors the
+ * left, the risk counts sit together so they can be compared, and a zero
+ * recedes to gray — the console should look calm when it is calm.
+ */
+function SummaryStrip({ counts }) {
   return (
     <Card size="2">
-      <Text as="div" size="1" color="gray" mb="1">
+      <Flex align="center" gap="4" wrap="wrap">
+        <Stat label="Sessions" value={counts.total} size="6" />
+
+        <Separator orientation="vertical" size="2" />
+
+        <Stat label="Normal" value={counts.NORMAL || 0} />
+        <Stat label="Medium" value={counts.MEDIUM || 0} tone="amber" />
+        <Stat label="High" value={counts.HIGH || 0} tone="red" />
+
+        <Separator orientation="vertical" size="2" />
+
+        <Stat label="Disconnected" value={counts.disconnected} tone="amber" />
+      </Flex>
+    </Card>
+  );
+}
+
+function Stat({ label, value, tone, size = "4" }) {
+  const zero = !value;
+  return (
+    <Box>
+      <Text
+        as="div"
+        size="1"
+        color="gray"
+        style={{ textTransform: "uppercase", letterSpacing: "0.07em", fontSize: 10 }}
+      >
         {label}
       </Text>
-      <Text as="div" size="6" weight="bold" className="vg-num" color={tone}>
+      <Text
+        as="div"
+        className="vg-stat-value vg-num"
+        data-zero={zero}
+        size={size}
+        weight="bold"
+        color={zero ? undefined : tone}
+      >
         {value}
       </Text>
-    </Card>
+    </Box>
   );
 }
 

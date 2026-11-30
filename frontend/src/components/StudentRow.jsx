@@ -1,4 +1,5 @@
-import { Avatar, Badge, Box, Flex, Table, Text } from "@radix-ui/themes";
+import { ChevronRightIcon, ExclamationTriangleIcon } from "@radix-ui/react-icons";
+import { Avatar, Badge, Box, Flex, Table, Text, Tooltip } from "@radix-ui/themes";
 import { useNavigate } from "react-router-dom";
 import { initials, personName, statusLabel, statusTone } from "../lib/format";
 import RiskMeter from "./RiskMeter";
@@ -12,6 +13,9 @@ export default function StudentRow({ session }) {
   return (
     <Table.Row
       className="vg-row-link"
+      // Drives the coloured edge on the first cell. The only decoration in
+      // the table, and it marks the rows that need a decision.
+      data-risk={session.risk_level}
       onClick={open}
       // The row was already clickable but unreachable without a mouse.
       tabIndex={0}
@@ -29,11 +33,20 @@ export default function StudentRow({ session }) {
           <Text size="2" weight="medium">
             {name}
           </Text>
+          {/* Silent while connected. A green dot on every row would be noise;
+              a dropped feed is the only state worth interrupting a scan for. */}
+          {!connected && (
+            <Tooltip content="This student's feed has dropped">
+              <Box style={{ color: "var(--red-11)", display: "flex" }}>
+                <ExclamationTriangleIcon width="13" height="13" />
+              </Box>
+            </Tooltip>
+          )}
         </Flex>
       </Table.Cell>
 
       <Table.Cell>
-        <Text size="2" color="gray">
+        <Text size="2" color="gray" truncate>
           {session.exam}
         </Text>
       </Table.Cell>
@@ -49,23 +62,17 @@ export default function StudentRow({ session }) {
       </Table.Cell>
 
       <Table.Cell align="right">
-        <Text size="2" color="gray" className="vg-num">
-          {session.peak_score}
-        </Text>
+        <Tooltip content="Highest score reached in this session">
+          <Text size="2" color="gray" className="vg-num">
+            {session.peak_score}
+          </Text>
+        </Tooltip>
       </Table.Cell>
 
-      <Table.Cell>
-        <Flex align="center" gap="2">
-          <Box
-            className="vg-pulse"
-            data-live={connected}
-            style={{ color: connected ? "var(--jade-9)" : "var(--red-9)" }}
-            aria-hidden="true"
-          />
-          <Text size="1" color={connected ? "gray" : "red"}>
-            {connected ? "Connected" : "Dropped"}
-          </Text>
-        </Flex>
+      <Table.Cell align="right">
+        <Box style={{ color: "var(--gray-9)", display: "inline-flex" }}>
+          <ChevronRightIcon />
+        </Box>
       </Table.Cell>
     </Table.Row>
   );
