@@ -164,9 +164,16 @@ export default function Exam() {
               ...(msg.microphone !== undefined && { microphone: msg.microphone }),
             }));
           } else if (msg.type === "face_status") {
-            setFaceVisible(msg.face === "DETECTED");
+            const visible = msg.face === "DETECTED";
+            setFaceVisible(visible);
+            // The student has stepped back into view — retire the nag at
+            // once instead of leaving it to time out. Feedback that lags
+            // the fix teaches people to ignore it.
+            if (visible) {
+              setWarning((w) => (w?.kind === "FACE_NOT_DETECTED" ? null : w));
+            }
           } else if (msg.type === "warning") {
-            setWarning({ text: msg.message, at: Date.now() });
+            setWarning({ text: msg.message, kind: msg.kind, at: Date.now() });
           } else if (msg.type === "calibration_complete") {
             setCalibrated(true);
             setCalibrationError("");

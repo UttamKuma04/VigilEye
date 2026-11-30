@@ -381,9 +381,13 @@ class ExamConsumer(AsyncWebsocketConsumer):
                     state.face_missing_event_open = True
                     await self._emit_open("FACE_NOT_DETECTED")
             else:
-                await self.send(text_data=json.dumps(
-                    {"type": "warning", "message": "Face not detected. Please remain visible to the camera."}
-                ))
+                # Tagged so the client can clear it the instant the face is
+                # back, rather than waiting for the display timeout.
+                await self.send(text_data=json.dumps({
+                    "type": "warning",
+                    "kind": "FACE_NOT_DETECTED",
+                    "message": "Face not detected. Please remain visible to the camera.",
+                }))
             await self.send(text_data=json.dumps({"type": "face_status", "face": "NOT_DETECTED"}))
         else:
             if state.face_missing_event_open:
