@@ -11,3 +11,11 @@
 psycopg[binary]==3.2.3
 channels-redis==4.2.1
 whitenoise==6.8.2
+
+# channels_redis 4.2.1 hard-codes a 5-second blocking BRPOP (core.py:104) to
+# poll for messages. redis-py 8.x changed socket timeout handling so that read
+# raises TimeoutError instead of returning empty, which tore down every idle
+# websocket consumer with a 1011 after five seconds — fatal here, because the
+# proctor dashboard holds an open socket while waiting for events.
+# Pin to the 5.x line this channels_redis release was built against.
+redis==5.2.1
