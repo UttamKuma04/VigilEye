@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>VigilEye — Online Exam Proctoring</title>
+    <meta
+      name="description"
+      content="VigilEye monitors online exams with on-device camera, audio and browser checks, and routes every flag to a human proctor for review."
+    />
+    <!-- Matches the browser chrome to the panel behind it: the student
+         journey is light, the proctor console is dark. -->
+    <meta name="theme-color" content="#fcfcfd" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#111113" media="(prefers-color-scheme: dark)" />
+    <!-- An exam session is a private, authenticated surface; keep it out
+         of search indexes and out of referrer headers. -->
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="same-origin" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

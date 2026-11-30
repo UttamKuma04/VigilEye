@@ -1,0 +1,30 @@
+.venv/
+__pycache__/
+*.pyc
+backend/.env
+backend/db.sqlite3
+backend/media/
+backend/ml_models/*.pt
+backend/ml_models/*.onnx
+backend/ml_models/*.task
+backend/staticfiles/
+
+node_modules/
+frontend/dist/
+frontend/.env.local
+
+.DS_Store
+*.log
+
+# Planning notes, research and generated reports are not part of the
+# deployable app — keep the repo to backend + frontend only.
+/docs/
+/*.md
+!/README.md
+frontend/README.md
+
+# Vite bakes VITE_* vars into the bundle, so the local default is not a
+# secret, but it must not override the deployed API URL.
+frontend/.env
+frontend/.env.*
+!frontend/.env.example

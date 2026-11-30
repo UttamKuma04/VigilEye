@@ -1,0 +1,341 @@
+/* ------------------------------------------------------------------
+   VigilEye design layer — sits on top of @radix-ui/themes.
+
+   Radix owns the colour scales, spacing ramp and components. This file
+   owns three things Radix has no opinion about:
+
+     1. typography (Inter for prose, JetBrains Mono for anything a
+        proctor reads as a number)
+     2. the two page "grounds" — a quiet wash for single-focus pages,
+        a flat panel for working pages
+     3. the bespoke monitoring surfaces: camera frames, blocking
+        overlays, the gaze target and the risk meter
+
+   Nothing here hard-codes a colour. Every value resolves through a
+   Radix step, so light and dark both come out correct.
+   ------------------------------------------------------------------ */
+
+.radix-themes {
+  --default-font-family: "Inter Variable", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --heading-font-family: var(--default-font-family);
+  --strong-font-family: var(--default-font-family);
+  --em-font-family: var(--default-font-family);
+  --quote-font-family: var(--default-font-family);
+  --code-font-family: "JetBrains Mono Variable", ui-monospace, "Cascadia Code", monospace;
+
+  /* Inter runs optically large, so the stock tracking leaves display
+     sizes looking scaled up rather than typeset. Tighten the top of
+     the ramp only; body sizes are already right. */
+  --letter-spacing-6: -0.014em;
+  --letter-spacing-7: -0.019em;
+  --letter-spacing-8: -0.024em;
+  --letter-spacing-9: -0.03em;
+}
+
+body {
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "liga" 1, "calt" 1, "cv05" 1;
+}
+
+/* Scores, timers, counts and IDs are read by comparison, so they get
+   mono digits of a fixed width — numbers must not reflow as they tick. */
+.vg-num {
+  font-family: var(--code-font-family);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+.vg-tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The Theme element is the app's ground plane, so it has to reach the
+   bottom of the viewport. `color-scheme` (set in AppTheme) covers the
+   overscroll area natively, so no hard-coded html background is needed. */
+#root > .radix-themes {
+  min-height: 100svh;
+}
+
+/* Page grounds ----------------------------------------------------- */
+
+.vg-shell {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Login, register, results — one thing to do, so the card needs
+   something to sit on. Two wide off-axis washes at accent-2/3 read as
+   depth at any zoom without becoming a gradient feature. */
+.vg-shell[data-ground="focus"] {
+  background:
+    radial-gradient(58rem 40rem at 10% -12%, var(--accent-3), transparent 62%),
+    radial-gradient(48rem 34rem at 94% 110%, var(--accent-2), transparent 64%),
+    var(--color-background);
+}
+
+.vg-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  border-bottom: 1px solid var(--gray-a4);
+  background: color-mix(in oklab, var(--color-background) 82%, transparent);
+  backdrop-filter: blur(12px) saturate(140%);
+}
+
+/* Camera surfaces -------------------------------------------------- */
+
+.vg-video-frame {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-3);
+  background: var(--gray-12);
+  box-shadow: inset 0 0 0 1px var(--gray-a6);
+}
+
+.vg-video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  /* This feed is the one place a student sees themselves. An
+     unmirrored self-view reads as watching a stranger, so flip it —
+     the frames sent upstream are untouched. */
+  transform: scaleX(-1);
+}
+
+/* Proctor-side frames are shown exactly as the camera captured them.
+   Mirroring is a courtesy for self-view only; flipping evidence would
+   mislead anyone comparing a frame against the real room. */
+.vg-frame-raw {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+/* Fine corner brackets, the way a viewfinder frames a subject. Signals
+   "this is being watched" far more calmly than a red recording dot. */
+.vg-video-frame[data-reticle="true"]::before,
+.vg-video-frame[data-reticle="true"]::after {
+  content: "";
+  position: absolute;
+  width: 1.25rem;
+  height: 1.25rem;
+  pointer-events: none;
+  opacity: 0.5;
+}
+
+.vg-video-frame[data-reticle="true"]::before {
+  top: 0.5rem;
+  left: 0.5rem;
+  border-top: 2px solid var(--accent-9);
+  border-left: 2px solid var(--accent-9);
+  border-top-left-radius: var(--radius-2);
+}
+
+.vg-video-frame[data-reticle="true"]::after {
+  right: 0.5rem;
+  bottom: 0.5rem;
+  border-right: 2px solid var(--accent-9);
+  border-bottom: 2px solid var(--accent-9);
+  border-bottom-right-radius: var(--radius-2);
+}
+
+/* Blocking overlays ------------------------------------------------ */
+
+.vg-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: var(--space-5);
+  background: color-mix(in oklab, var(--gray-1) 86%, transparent);
+  backdrop-filter: blur(14px);
+  animation: vg-fade-in 200ms ease-out;
+}
+
+@keyframes vg-fade-in {
+  from { opacity: 0 }
+  to   { opacity: 1 }
+}
+
+/* Gaze calibration target ------------------------------------------ */
+
+.vg-target {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 5rem;
+  height: 5rem;
+  margin-inline: auto;
+}
+
+.vg-target-core {
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: 50%;
+  background: var(--accent-9);
+  box-shadow: 0 0 20px var(--accent-a9);
+}
+
+/* Rings collapse inward rather than pulsing outward: the eye follows a
+   converging target, which is exactly what calibration needs. */
+.vg-target-ring {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--accent-a8);
+  border-radius: 50%;
+  animation: vg-target-converge 2.1s cubic-bezier(0.33, 0.1, 0.25, 1) infinite;
+}
+
+.vg-target-ring:nth-of-type(2) { animation-delay: 0.7s }
+.vg-target-ring:nth-of-type(3) { animation-delay: 1.4s }
+
+@keyframes vg-target-converge {
+  from { transform: scale(1);    opacity: 0 }
+  30%  {                         opacity: 1 }
+  to   { transform: scale(0.22); opacity: 0 }
+}
+
+/* Risk meter ------------------------------------------------------- */
+
+/* Ten rising ticks. A proctor scanning a column of these picks out the
+   outlier by silhouette before reading a single digit. */
+.vg-meter {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 1.25rem;
+}
+
+.vg-meter-tick {
+  width: 3px;
+  border-radius: 1px;
+  background: var(--gray-a4);
+  transition: background-color 300ms ease;
+}
+
+.vg-meter-tick[data-on="true"] {
+  background: var(--tick-color, var(--accent-9));
+}
+
+/* Live connection dot ---------------------------------------------- */
+
+.vg-pulse {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+
+.vg-pulse[data-live="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: currentColor;
+  animation: vg-halo 1.8s ease-out infinite;
+}
+
+@keyframes vg-halo {
+  from { transform: scale(1);   opacity: 0.55 }
+  to   { transform: scale(3.2); opacity: 0 }
+}
+
+/* Clickable table rows --------------------------------------------- */
+
+.vg-row-link {
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.vg-row-link:hover {
+  background: var(--gray-a2);
+}
+
+.vg-row-link:focus-visible {
+  outline: 2px solid var(--focus-8);
+  outline-offset: -2px;
+}
+
+/* Evidence flip-book ----------------------------------------------- */
+
+.vg-evidence {
+  position: relative;
+  width: 5.5rem;
+  border-radius: var(--radius-2);
+  overflow: hidden;
+  background: var(--gray-3);
+}
+
+.vg-evidence-frame {
+  display: block;
+  width: 5.5rem;
+  height: 4rem;
+  object-fit: cover;
+}
+
+.vg-evidence-count {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  padding: 0 4px;
+  border-radius: var(--radius-1);
+  background: color-mix(in oklab, var(--gray-1) 78%, transparent);
+  backdrop-filter: blur(4px);
+  font-family: var(--code-font-family);
+  font-size: 10px;
+  line-height: 15px;
+  color: var(--gray-12);
+}
+
+/* Question progress rail ------------------------------------------- */
+
+.vg-rail {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.vg-rail-step {
+  width: 1.75rem;
+  height: 0.3rem;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+  background: var(--gray-a4);
+  transition: background-color 150ms ease;
+}
+
+.vg-rail-step[data-state="answered"] { background: var(--accent-8) }
+.vg-rail-step[data-state="current"]  { background: var(--gray-12) }
+.vg-rail-step:hover                  { background: var(--gray-a7) }
+.vg-rail-step[data-state="current"]:hover { background: var(--gray-12) }
+
+.vg-rail-step:focus-visible {
+  outline: 2px solid var(--focus-8);
+  outline-offset: 2px;
+}
+
+/* Motion preferences ----------------------------------------------- */
+
+/* The instructions carry the meaning on every animated surface here,
+   so stopping the motion costs nothing. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}
