@@ -1,4 +1,5 @@
 import {
+  ArrowLeftIcon,
   ChatBubbleIcon,
   CheckIcon,
   ExclamationTriangleIcon,
@@ -22,6 +23,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AppShell, { PageHeading } from "../components/AppShell";
+import SlideDeck from "../components/SlideDeck";
 import { enrollFace } from "../services/face";
 
 const CAPTURE_COUNT = 3;
@@ -43,15 +45,28 @@ export default function FaceEnrollment() {
     return () => streamRef.current?.getTracks().forEach((t) => t.stop());
   }, []);
 
-  // The <video> element only mounts once `stream` is set (it's inside a
-  // `{stream && ...}` block), so videoRef.current is still null at the
-  // moment getUserMedia resolves — the srcObject assignment has to happen
-  // here, after the element has actually rendered, not inside startCamera.
+  // The <video> element lives on a slide that is mounted from the start, but
+  // srcObject still has to be assigned after render rather than inside
+  // startCamera, because the ref is only attached once React has committed.
   useEffect(() => {
     if (videoRef.current && stream) {
       videoRef.current.srcObject = stream;
     }
   }, [stream]);
+
+  function stopCamera() {
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+    setStream(null);
+  }
+
+  function handleConsentChange(value) {
+    const agreed = value === true;
+    setConsent(agreed);
+    // Withdrawing consent has to actually turn the camera off, not just
+    // slide the wizard back a step.
+    if (!agreed) stopCamera();
+  }
 
   async function startCamera() {
     setError("");
@@ -115,74 +130,74 @@ export default function FaceEnrollment() {
 
       <Steps current={step} labels={["Consent", "Camera", "Capture"]} />
 
-      <Flex direction="column" gap="4" mt="5">
-        {error && (
-          <Callout.Root color="red" variant="surface" size="2">
-            <Callout.Icon>
-              <ExclamationTriangleIcon />
-            </Callout.Icon>
-            <Callout.Text>{error}</Callout.Text>
-          </Callout.Root>
-        )}
+      {/* Errors sit outside the deck: whichever step produced one, the
+          student needs to keep seeing it while they react. */}
+      {error && (
+        <Callout.Root color="red" variant="surface" size="2" mt="4">
+          <Callout.Icon>
+            <ExclamationTriangleIcon />
+          </Callout.Icon>
+          <Callout.Text>{error}</Callout.Text>
+        </Callout.Root>
+      )}
 
-        <Card size="3">
-          <Text as="div" size="3" weight="bold" mb="1">
-            What we record, and what we do not
-          </Text>
-          <Text as="p" size="2" color="gray" style={{ margin: "0 0 16px", maxWidth: "62ch" }}>
-            VigilEye watches your camera, microphone and browser activity while
-            an exam is open. Nothing here is a judgement — a person reviews
-            every flag before it affects you.
-          </Text>
+      <Box mt="4">
+        <SlideDeck step={step} label="Face check steps">
+          {/* 1 — consent ------------------------------------------------ */}
+          <Card size="3">
+            <Text as="div" size="3" weight="bold" mb="1">
+              What we record, and what we do not
+            </Text>
+            <Text as="p" size="2" color="gray" style={{ margin: "0 0 16px", maxWidth: "62ch" }}>
+              VigilEye watches your camera, microphone and browser activity while
+              an exam is open. Nothing here is a judgement — a person reviews
+              every flag before it affects you.
+            </Text>
 
-          <Flex direction="column" gap="3">
-            <Disclosure
-              tone="accent"
-              icon={<LockClosedIcon />}
-              title="A numeric face template"
-              body="Your profile holds a list of numbers derived from three frames, not a picture of you. The frames themselves are not stored."
-            />
-            <Disclosure
-              tone="accent"
-              icon={<VideoIcon />}
-              title="Screenshots, only when something is flagged"
-              body="There is no continuous recording. A short burst of frames is kept around a flagged moment so your proctor can see the context."
-            />
-            <Disclosure
-              tone="jade"
-              icon={<SpeakerOffIcon />}
-              title="No audio recordings"
-              body="Audio is analysed for voices as it arrives. No recording is kept, and nothing can be played back."
-            />
-            <Disclosure
-              tone="jade"
-              icon={<TrashIcon />}
-              title="Evidence is deleted after 30 days"
-              body="Removal is automatic — nobody has to request it."
-            />
-            <Disclosure
-              tone="jade"
-              icon={<ChatBubbleIcon />}
-              title="You get the last word"
-              body="Your report lists everything that was flagged. You can add an explanation to any item for 48 hours afterwards, and your proctor sees it before they decide."
-            />
-          </Flex>
-
-          <Separator size="4" my="4" />
-
-          <Text as="label" size="2">
-            <Flex gap="2" align="start">
-              <Checkbox
-                checked={consent}
-                onCheckedChange={(value) => setConsent(value === true)}
-                disabled={!!stream}
+            <Flex direction="column" gap="3">
+              <Disclosure
+                tone="accent"
+                icon={<LockClosedIcon />}
+                title="A numeric face template"
+                body="Your profile holds a list of numbers derived from three frames, not a picture of you. The frames themselves are not stored."
               />
-              <Text>I have read the above and agree to be monitored during exams.</Text>
+              <Disclosure
+                tone="accent"
+                icon={<VideoIcon />}
+                title="Screenshots, only when something is flagged"
+                body="There is no continuous recording. A short burst of frames is kept around a flagged moment so your proctor can see the context."
+              />
+              <Disclosure
+                tone="jade"
+                icon={<SpeakerOffIcon />}
+                title="No audio recordings"
+                body="Audio is analysed for voices as it arrives. No recording is kept, and nothing can be played back."
+              />
+              <Disclosure
+                tone="jade"
+                icon={<TrashIcon />}
+                title="Evidence is deleted after 30 days"
+                body="Removal is automatic — nobody has to request it."
+              />
+              <Disclosure
+                tone="jade"
+                icon={<ChatBubbleIcon />}
+                title="You get the last word"
+                body="Your report lists everything that was flagged. You can add an explanation to any item for 48 hours afterwards, and your proctor sees it before they decide."
+              />
             </Flex>
-          </Text>
-        </Card>
 
-        {consent && !stream && (
+            <Separator size="4" my="4" />
+
+            <Text as="label" size="2">
+              <Flex gap="2" align="start">
+                <Checkbox checked={consent} onCheckedChange={handleConsentChange} />
+                <Text>I have read the above and agree to be monitored during exams.</Text>
+              </Flex>
+            </Text>
+          </Card>
+
+          {/* 2 — camera permission -------------------------------------- */}
           <Card size="3">
             <Flex direction="column" gap="3" align="start">
               <Box>
@@ -194,25 +209,23 @@ export default function FaceEnrollment() {
                   until you press capture on the next step.
                 </Text>
               </Box>
-              <Button size="3" onClick={startCamera}>
-                <VideoIcon /> Allow camera access
-              </Button>
+              <Flex gap="2" align="center" wrap="wrap">
+                <Button size="3" onClick={startCamera}>
+                  <VideoIcon /> Allow camera access
+                </Button>
+                <BackButton onClick={() => handleConsentChange(false)}>
+                  Back to consent
+                </BackButton>
+              </Flex>
             </Flex>
           </Card>
-        )}
 
-        {stream && (
+          {/* 3 — capture ------------------------------------------------ */}
           <Card size="3">
             <Flex gap="4" wrap="wrap" align="start">
               <Box style={{ width: "min(100%, 20rem)" }}>
                 <div className="vg-video-frame" data-reticle="true">
-                  <video
-                    ref={videoRef}
-                    autoPlay
-                    playsInline
-                    muted
-                    className="vg-video"
-                  />
+                  <video ref={videoRef} autoPlay playsInline muted className="vg-video" />
                 </div>
               </Box>
 
@@ -241,19 +254,30 @@ export default function FaceEnrollment() {
                   </Box>
                 )}
 
-                <Button size="3" onClick={runEnrollment} loading={busy}>
-                  {submitting
-                    ? "Submitting"
-                    : capturing
-                    ? "Hold still"
-                    : "Capture and finish"}
-                </Button>
+                <Flex gap="2" align="center" wrap="wrap">
+                  <Button size="3" onClick={runEnrollment} loading={busy}>
+                    {submitting ? "Submitting" : capturing ? "Hold still" : "Capture and finish"}
+                  </Button>
+                  {/* Disabled mid-capture: pulling the camera out from under
+                      a run in progress would fail confusingly. */}
+                  <BackButton onClick={stopCamera} disabled={busy}>
+                    Back
+                  </BackButton>
+                </Flex>
               </Box>
             </Flex>
           </Card>
-        )}
-      </Flex>
+        </SlideDeck>
+      </Box>
     </AppShell>
+  );
+}
+
+function BackButton({ onClick, disabled, children }) {
+  return (
+    <Button size="2" variant="ghost" color="gray" onClick={onClick} disabled={disabled}>
+      <ArrowLeftIcon /> {children}
+    </Button>
   );
 }
 
@@ -276,6 +300,7 @@ function Steps({ current, labels }) {
                   height: 2,
                   borderRadius: 2,
                   background: done || active ? "var(--accent-8)" : "var(--gray-a4)",
+                  transition: "background-color 300ms ease",
                 }}
               />
             )}
