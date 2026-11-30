@@ -44,7 +44,11 @@ export default function ExamInstructions() {
   const { examId } = useParams();
   const navigate = useNavigate();
   const [exam, setExam] = useState(null);
-  const [error, setError] = useState("");
+  // Failing to load the exam and failing to start it are different
+  // problems with different remedies, and they belong in different
+  // places: one replaces the page, the other sits by the button.
+  const [loadError, setLoadError] = useState("");
+  const [startError, setStartError] = useState("");
   const [starting, setStarting] = useState(false);
   const [stream, setStream] = useState(null);
   const [checking, setChecking] = useState(false);
@@ -58,7 +62,7 @@ export default function ExamInstructions() {
   useEffect(() => {
     getExam(examId)
       .then(setExam)
-      .catch(() => setError("Could not load this exam."));
+      .catch(() => setLoadError("Could not load this exam."));
 
     return () => {
       stream?.getTracks().forEach((t) => t.stop());
@@ -86,7 +90,7 @@ export default function ExamInstructions() {
 
   async function handleStart() {
     setStarting(true);
-    setError("");
+    setStartError("");
 
     // Fullscreen must be requested synchronously from the user gesture.
     try {
@@ -100,7 +104,7 @@ export default function ExamInstructions() {
       stream?.getTracks().forEach((t) => t.stop());
       navigate(`/exam/session/${session.id}`);
     } catch (err) {
-      setError(err.response?.data?.detail || "Could not start the exam.");
+      setStartError(err.response?.data?.detail || "Could not start the exam.");
       setStarting(false);
     }
   }
@@ -114,7 +118,7 @@ export default function ExamInstructions() {
   const micStatus =
     deviceState === "known" ? (micOk ? "pass" : "fail") : deviceState === "failed" ? "fail" : "idle";
 
-  if (!exam && !error) {
+  if (!exam && !loadError) {
     return (
       <AppShell eyebrow="Exam briefing" size="2">
         <LoadingPanel label="Loading exam briefing" lines={4} />
@@ -126,7 +130,7 @@ export default function ExamInstructions() {
     <AppShell eyebrow="Exam briefing" size="2">
       <BackLink to="/student">Back to your exams</BackLink>
 
-      {error && <ErrorPanel title="Could not start" message={error} />}
+      {loadError && <ErrorPanel title="Exam unavailable" message={loadError} />}
 
       {exam && (
         <>
@@ -239,6 +243,17 @@ export default function ExamInstructions() {
                   <EnterFullScreenIcon /> Start exam
                 </Button>
               </Flex>
+
+              {/* Right under the control that failed, so the cause and the
+                  consequence are read together. */}
+              {startError && (
+                <Callout.Root color="red" variant="surface" size="2" mt="3">
+                  <Callout.Icon>
+                    <ExclamationTriangleIcon />
+                  </Callout.Icon>
+                  <Callout.Text>{startError}</Callout.Text>
+                </Callout.Root>
+              )}
             </Card>
           </Flex>
         </>
