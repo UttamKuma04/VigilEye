@@ -69,6 +69,7 @@ class SessionState:
         # Browser monitoring (Phase 8 dedup)
         self.window_blur_open = False
         self.recent_browser_event = None
+        self.browser_merge_seen = set()
         self.browser_merge_task = None
         self.browser_cooldowns = {}  # event_type -> {"count": int, "last_at": float}
 

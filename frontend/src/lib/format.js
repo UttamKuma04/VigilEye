@@ -192,3 +192,47 @@ export function initials(name) {
 export function personName(session) {
   return session?.student || session?.student_username || "Unknown student";
 }
+
+/* Event metadata ------------------------------------------------------ */
+
+/**
+ * Turns an event's metadata blob into short phrases a proctor can read at a
+ * glance. Audio is never recorded, so for a voice flag these lines *are* the
+ * evidence — the lips verdict is what separates "the student read a question
+ * aloud" from "someone else in the room was talking".
+ */
+export function eventDetails(metadata) {
+  if (!metadata || typeof metadata !== "object") return [];
+  const out = [];
+
+  if (metadata.lips_check === "moving") {
+    out.push("Their lips were moving — the voice is most likely theirs");
+  } else if (metadata.lips_check === "still") {
+    out.push("Their lips were still — the voice likely came from someone else");
+  } else if (metadata.lips_check === "inconclusive") {
+    out.push(`No lip reading possible (${metadata.reason || "face not visible"})`);
+  }
+
+  if (metadata.jaw_variation != null && metadata.threshold != null) {
+    out.push(
+      `Jaw movement ${metadata.jaw_variation} vs ${metadata.threshold} needed` +
+        (metadata.samples ? `, over ${metadata.samples} frames` : "")
+    );
+  }
+
+  if (metadata.voiced_ratio != null) {
+    out.push(`${Math.round(metadata.voiced_ratio * 100)}% of the audio was voice`);
+  }
+  if (metadata.sustained_seconds != null) {
+    out.push(`Sustained for ${metadata.sustained_seconds}s before flagging`);
+  }
+
+  if (Array.isArray(metadata.signals) && metadata.signals.length > 1) {
+    out.push(`Browser reported: ${metadata.signals.map(humanize).join(", ")}`);
+  }
+
+  if (metadata.direction) out.push(`Looked ${String(metadata.direction).toLowerCase()}`);
+  if (metadata.count > 1) out.push(`${metadata.count} times in quick succession`);
+
+  return out;
+}

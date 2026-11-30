@@ -11,6 +11,7 @@ import { Badge, Box, Button, Flex, Table, Text, Tooltip } from "@radix-ui/themes
 import {
   CHANNEL_LABELS,
   eventChannel,
+  eventDetails,
   eventLabel,
   formatClock,
   formatDuration,
@@ -72,6 +73,14 @@ export default function EventTimeline({ events, onReview }) {
                     {eventLabel(e.event_type)}
                   </Text>
                 </Flex>
+
+                {/* The findings behind the flag. For a voice event these are
+                    the only evidence there is — no audio is ever stored. */}
+                {eventDetails(e.metadata).map((line) => (
+                  <Text key={line} as="div" size="1" color="gray" mt="1">
+                    {line}
+                  </Text>
+                ))}
               </Table.Cell>
 
               <Table.Cell>

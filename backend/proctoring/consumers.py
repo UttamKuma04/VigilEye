@@ -278,6 +278,7 @@ class ExamConsumer(AsyncWebsocketConsumer):
             if state.browser_merge_task is not None and not state.browser_merge_task.done():
                 # Still inside an open merge window — upgrade the type if this one
                 # outranks it, and let the pending flush report the final result.
+                state.browser_merge_seen.add(event_type)
                 if BROWSER_PRIORITY.get(event_type, 0) > BROWSER_PRIORITY.get(
                     state.recent_browser_event, 0
                 ):
@@ -288,6 +289,7 @@ class ExamConsumer(AsyncWebsocketConsumer):
             # (one real "switch away" action often fires blur + visibilitychange +
             # fullscreenchange together) before reporting the highest-priority one.
             state.recent_browser_event = event_type
+            state.browser_merge_seen = {event_type}
             state.browser_merge_task = asyncio.create_task(self._flush_browser_merge())
             return
 
@@ -300,13 +302,24 @@ class ExamConsumer(AsyncWebsocketConsumer):
         await asyncio.sleep(thresholds.BROWSER_DEDUP_SECONDS)
         state = self.state
         event_type = state.recent_browser_event
+        # One "switch away" fires blur + visibilitychange + fullscreenchange
+        # together and only the highest-priority name survives the merge.
+        # Recording the rest is the difference between "switched tab" and
+        # "switched tab, left the window, and dropped out of fullscreen".
+        signals = sorted(state.browser_merge_seen or {event_type})
         state.recent_browser_event = None
+        state.browser_merge_seen = set()
         state.browser_merge_task = None
 
+        # The browser cannot tell us what is in another tab — no API exposes
+        # that, by design — so what happened during the absence is recorded as
+        # duration rather than content.
+        metadata = {"signals": signals} if len(signals) > 1 else {}
+
         if event_type == "WINDOW_BLUR":
-            await self._emit_open(event_type)  # stays open until WINDOW_FOCUS
+            await self._emit_open(event_type, metadata=metadata)  # until WINDOW_FOCUS
         else:
-            await self._emit_momentary(event_type)
+            await self._emit_momentary(event_type, metadata=metadata)
 
     # ---- vision (face / identity / multi-person) ---------------------------
 
@@ -690,11 +703,32 @@ class ExamConsumer(AsyncWebsocketConsumer):
         state.boost_samples = []
 
         if len(jaw_values) < 2:
-            return  # not enough samples (face lost during the window) — skip, don't guess
+            # Face was lost during the window, so there is no verdict to give.
+            # Say so on the speech event rather than leaving a proctor to
+            # assume the check ran and found nothing.
+            await events.annotate(self.session_id, "SPEECH_DETECTED", {
+                "lips_check": "inconclusive",
+                "reason": "face not visible during the check",
+            })
+            return
 
-        lips_moving = statistics.pstdev(jaw_values) > thresholds.LIPS_JAW_OPEN_STD_THRESHOLD
+        variance = statistics.pstdev(jaw_values)
+        lips_moving = variance > thresholds.LIPS_JAW_OPEN_STD_THRESHOLD
+
+        # Audio itself is never stored, so this verdict *is* the audio
+        # evidence: it is the only thing that distinguishes "the student read
+        # a question aloud" from "somebody else in the room was talking".
+        # It was previously computed and thrown away.
+        finding = {
+            "lips_check": "moving" if lips_moving else "still",
+            "jaw_variation": round(variance, 4),
+            "threshold": thresholds.LIPS_JAW_OPEN_STD_THRESHOLD,
+            "samples": len(jaw_values),
+        }
+        await events.annotate(self.session_id, "SPEECH_DETECTED", finding)
+
         if not lips_moving:
-            await self._emit_momentary("OTHER_VOICE")
+            await self._emit_momentary("OTHER_VOICE", metadata=finding)
 
     # ---- audio ----------------------------------------------------------------
 
@@ -732,7 +766,10 @@ class ExamConsumer(AsyncWebsocketConsumer):
                 and not state.speech_event_open
             ):
                 state.speech_event_open = True
-                await self._emit_open("SPEECH_DETECTED")
+                await self._emit_open("SPEECH_DETECTED", metadata={
+                    "voiced_ratio": round(ratio, 3),
+                    "sustained_seconds": state.speaking_seconds_streak,
+                })
                 await self._start_lips_check()
         else:
             state.silent_seconds_streak += 1

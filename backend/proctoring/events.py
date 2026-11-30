@@ -163,7 +163,28 @@ def replay_peak_score(session_id, profile=None, step_s=5):
 # Async wrappers for the WebSocket consumer
 # ---------------------------------------------------------------------------
 
+def _annotate_sync(session_id, event_type, extra):
+    """Merge findings into the most recent event of this type.
+
+    Some evidence only becomes available after an event has already opened —
+    the lips check, for instance, runs for several seconds *after* speech is
+    first detected, and its verdict is the thing a proctor most needs. Without
+    this the finding has nowhere to live and is discarded.
+    """
+    event = (
+        SuspiciousEvent.objects.filter(session_id=session_id, event_type=event_type)
+        .order_by("-started_at")
+        .first()
+    )
+    if event is None:
+        return None
+    event.metadata = {**(event.metadata or {}), **extra}
+    event.save(update_fields=["metadata"])
+    return event
+
+
 open_or_reopen = database_sync_to_async(_open_or_reopen_sync)
 close_event = database_sync_to_async(_close_event_sync)
 open_and_close = database_sync_to_async(_open_and_close_sync)
 recompute_score = database_sync_to_async(_recompute_session_score_sync)
+annotate = database_sync_to_async(_annotate_sync)
