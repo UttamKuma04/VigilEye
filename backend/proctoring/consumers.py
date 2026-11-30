@@ -199,15 +199,44 @@ class ExamConsumer(AsyncWebsocketConsumer):
             await self._capture_evidence_strip(event.id, event_type)
 
     async def _capture_evidence_strip(self, event_id, event_type):
-        """A4 — a short flip-book of frames around the moment an event
-        opened, rather than one single frame: the last EVIDENCE_STRIP_FRAMES
-        already buffered (negative order) plus the next few as they arrive
-        (positive order), about 10s total at 1 frame/s."""
+        """A4 — a short flip-book of frames around the moment an event opened,
+        rather than one single frame.
+
+        Lead-in comes from the ring buffer (negative order), thinned to span
+        EVIDENCE_PRE_SECONDS; the rest is recorded live as it arrives
+        (positive order) while the client captures at EVIDENCE_BOOST_FPS.
+        Roughly 5s of context before and 5s of detail after.
+
+        The buffer is filled by touch_frame on receipt, before inference, so
+        a busy worker dropping frames from analysis never thins the evidence.
+        """
         state = self.state
-        pre_frames = list(state.recent_frames)
-        n = len(pre_frames)
-        for i, (_, frame) in enumerate(pre_frames):
+
+        # Lead-in chosen by time, not by count: the buffer may hold frames from
+        # 1 fps or from a boosted 3 fps, and the proctor wants the same few
+        # seconds of context either way.
+        cutoff = time.monotonic() - thresholds.EVIDENCE_PRE_SECONDS
+        window = [(ts, f) for ts, f in state.recent_frames if ts and ts >= cutoff]
+        if len(window) > thresholds.EVIDENCE_PRE_FRAMES:
+            # Thin evenly rather than taking the most recent few, which would
+            # collapse the lead-in to the instant before the event.
+            step = len(window) / thresholds.EVIDENCE_PRE_FRAMES
+            window = [window[int(i * step)] for i in range(thresholds.EVIDENCE_PRE_FRAMES)]
+
+        n = len(window)
+        for i, (_, frame) in enumerate(window):
             await save_evidence(event_id, event_type, frame, order=i - n)
+
+        # Ask for denser capture over the window we are about to record. Note
+        # this deliberately does not touch state.boost_mode: that flag drives
+        # gaze sampling for the liveness and lip checks, and borrowing it here
+        # would feed their sample buffers with frames they never asked for.
+        if state.boost_mode is None:
+            await self.send(text_data=json.dumps({
+                "type": "boost_fps",
+                "fps": thresholds.EVIDENCE_BOOST_FPS,
+                "seconds": thresholds.EVIDENCE_POST_EVENT_SECONDS,
+            }))
 
         asyncio.create_task(self._capture_post_event_frames(event_id, event_type))
 
@@ -216,8 +245,10 @@ class ExamConsumer(AsyncWebsocketConsumer):
         collected = []
         last_seen = state.last_frame_at
         deadline = time.monotonic() + thresholds.EVIDENCE_POST_EVENT_SECONDS
-        while len(collected) < thresholds.EVIDENCE_STRIP_FRAMES and time.monotonic() < deadline:
-            await asyncio.sleep(0.3)
+        # Poll faster than the boosted frame interval (~330ms) so a frame is
+        # never missed between ticks.
+        while len(collected) < thresholds.EVIDENCE_POST_FRAMES and time.monotonic() < deadline:
+            await asyncio.sleep(0.12)
             if state.last_frame_at and state.last_frame_at != last_seen:
                 last_seen = state.last_frame_at
                 collected.append(state.last_frame)

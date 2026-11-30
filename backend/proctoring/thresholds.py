@@ -76,5 +76,19 @@ QUALITY_CHECK_TIMEOUT_S = 15
 CAMERA_TOO_LOW_PITCH_DEG = 25
 
 # A4 — evidence strips (short flip-book around each new event, not one frame)
-EVIDENCE_STRIP_FRAMES = 5
+# Evidence density around an event ------------------------------------------
+#
+# Normal capture is 1 fps, which is right for all-day inference but leaves a
+# flip-book too sparse to tell "reached for a phone" from "scratched an ear".
+# When an event opens, the client is asked to capture faster for a few
+# seconds. The frame cap has to rise with the rate, or a faster rate just
+# fills the same five slots in a third of the time and the window gets
+# *shorter* rather than denser.
+EVIDENCE_BOOST_FPS = 3
 EVIDENCE_POST_EVENT_SECONDS = 6
+EVIDENCE_POST_FRAMES = 15
+
+# Lead-in is selected by time rather than count, so the window before an event
+# stays about this long whatever rate was in force when those frames arrived.
+EVIDENCE_PRE_SECONDS = 5
+EVIDENCE_PRE_FRAMES = 5

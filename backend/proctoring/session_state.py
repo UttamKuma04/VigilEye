@@ -18,7 +18,10 @@ class SessionState:
         self.last_audio_at = None
         self.last_heartbeat_at = time.monotonic()
         self.last_frame = None  # raw JPEG bytes, kept for evidence capture
-        self.recent_frames = deque(maxlen=5)  # (monotonic_ts, jpeg_bytes) ring buffer for evidence strips (A4)
+        # Ring buffer for evidence lead-in (A4). Sized for the boosted rate, so a
+        # back-to-back event still has a few seconds of history to draw on
+        # rather than the 1.7s that five slots hold at 3 fps.
+        self.recent_frames = deque(maxlen=20)  # (monotonic_ts, jpeg_bytes)
 
         self.busy = False  # True while a frame is being processed by the inference pool
 
