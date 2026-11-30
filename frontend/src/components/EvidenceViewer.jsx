@@ -16,20 +16,17 @@ import {
   VisuallyHidden,
 } from "@radix-ui/themes";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import api from "../services/api";
-import { evidenceUrl } from "../services/proctor";
+import { loadEvidence } from "../services/evidenceCache";
 import { formatClock } from "../lib/format";
 
 const PLAY_INTERVAL_MS = 500;
 
 /**
- * Fetches every frame of a strip up front.
+ * Resolves every frame of a strip through the shared cache.
  *
- * These endpoints need the JWT in a header, so each frame has to be pulled as
- * a blob rather than pointed at with an <img src>. Loading them one at a time
- * while scrubbing would mean a blank panel on every keypress, so the whole
- * strip is fetched when the dialog opens — around 600KB for 20 frames, which
- * is a fair trade for an action the proctor took deliberately.
+ * Loading on demand while scrubbing would blank the panel on every keypress,
+ * so the whole strip is resolved when the dialog opens. Frames the timeline
+ * thumbnail already pulled are reused rather than re-fetched.
  */
 function useStripBlobs(frames, enabled) {
   const [urls, setUrls] = useState(null);
@@ -43,27 +40,14 @@ function useStripBlobs(frames, enabled) {
     }
 
     let cancelled = false;
-    const created = [];
-    const ids = key.split(",").map(Number);
-
     Promise.all(
-      ids.map((id) =>
-        api
-          .get(evidenceUrl(id), { responseType: "blob" })
-          .then((res) => {
-            const url = URL.createObjectURL(res.data);
-            created.push(url);
-            return [id, url];
-          })
-          .catch(() => [id, null])
-      )
+      key.split(",").map((id) => loadEvidence(Number(id)).then((url) => [id, url]))
     ).then((pairs) => {
       if (!cancelled) setUrls(Object.fromEntries(pairs));
     });
 
     return () => {
       cancelled = true;
-      created.forEach(URL.revokeObjectURL);
     };
   }, [key, enabled]);
 
@@ -127,7 +111,7 @@ export default function EvidenceViewer({ frames, label, startedAt, open, onOpenC
   if (!frames.length) return null;
 
   const current = frames[index];
-  const url = urls?.[current?.id];
+  const url = urls?.[String(current?.id)];
   const loaded = urls !== null;
   const position = current?.order < 0 ? "Before the flag" : "After the flag";
 

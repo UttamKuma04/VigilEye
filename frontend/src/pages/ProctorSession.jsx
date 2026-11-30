@@ -46,6 +46,7 @@ export default function ProctorSession() {
   const [events, setEvents] = useState([]);
   const [snapshotTick, setSnapshotTick] = useState(0);
   const [profileSaving, setProfileSaving] = useState(false);
+  const [reviewError, setReviewError] = useState("");
   const socketRef = useRef(null);
 
   const refresh = useCallback(() => {
@@ -84,10 +85,24 @@ export default function ProctorSession() {
   }, [sessionId]);
 
   async function handleReview(eventId, status) {
-    await reviewEvent(eventId, status);
+    // Apply the decision immediately and reconcile afterwards. Waiting on the
+    // round trip before changing anything made the button look dead whenever
+    // the request was slow, and an unhandled rejection left no trace at all.
+    const previous = events;
+    setReviewError("");
     setEvents((prev) =>
       prev.map((e) => (e.id === eventId ? { ...e, review_status: status } : e))
     );
+
+    try {
+      const updated = await reviewEvent(eventId, status);
+      setEvents((prev) => prev.map((e) => (e.id === eventId ? { ...e, ...updated } : e)));
+    } catch {
+      // Put the row back rather than leaving a decision shown that was never
+      // recorded — a proctor must not believe they have confirmed a flag.
+      setEvents(previous);
+      setReviewError("That decision could not be saved. Check your connection and try again.");
+    }
   }
 
   async function handleProfileChange(profile) {
@@ -351,6 +366,15 @@ export default function ProctorSession() {
       <Text as="div" size="3" weight="bold" mb="3">
         Flag timeline
       </Text>
+
+      {reviewError && (
+        <Callout.Root color="red" variant="surface" size="1" mb="3">
+          <Callout.Icon>
+            <ExclamationTriangleIcon />
+          </Callout.Icon>
+          <Callout.Text>{reviewError}</Callout.Text>
+        </Callout.Root>
+      )}
       <EventTimeline events={events} onReview={handleReview} />
     </AppShell>
   );
