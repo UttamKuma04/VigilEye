@@ -75,6 +75,7 @@ class SessionState:
         # A3 — pre-exam camera-quality check
         self.quality_checking = False
         self.quality_samples = []
+        self.quality_timeout_task = None
 
         # Boosted-fps sampling window, shared by A1 (lips) and A2 (liveness) —
         # only one can run at a time to keep the single inference thread free.

@@ -111,6 +111,10 @@ class ExamConsumer(AsyncWebsocketConsumer):
         if boost_task:
             boost_task.cancel()
 
+        quality_task = getattr(self.state, "quality_timeout_task", None) if hasattr(self, "state") else None
+        if quality_task:
+            quality_task.cancel()
+
         if hasattr(self, "session_id"):
             ACTIVE_SESSIONS.pop(self.session_id, None)
             await _set_connection_status(
@@ -151,6 +155,16 @@ class ExamConsumer(AsyncWebsocketConsumer):
             state = self.state
             state.quality_checking = True
             state.quality_samples = []
+            # Quality is only measurable on frames that contain a face, so a
+            # dark room, a covered lens or a camera that never streams would
+            # leave the student watching a spinner with no way forward.
+            # Calibration already guards itself with a timeout; this does the
+            # same, so the check always answers.
+            if state.quality_timeout_task:
+                state.quality_timeout_task.cancel()
+            state.quality_timeout_task = asyncio.create_task(
+                self._quality_check_timeout(thresholds.QUALITY_CHECK_TIMEOUT_S)
+            )
 
     # ---- event lifecycle helpers -----------------------------------------
 
@@ -387,11 +401,55 @@ class ExamConsumer(AsyncWebsocketConsumer):
         if quality is not None:
             state.quality_samples.append(quality)
         if len(state.quality_samples) >= thresholds.QUALITY_CHECK_FRAMES:
-            state.quality_checking = False
+            await self._finish_quality_check()
+
+    async def _quality_check_timeout(self, seconds):
+        """Backstop for the pre-exam camera check. Runs on its own task rather
+        than off the frame path, because the worst case — no frames arriving at
+        all — means the frame path never executes."""
+        try:
+            await asyncio.sleep(seconds)
+        except asyncio.CancelledError:
+            return
+        if self.state.quality_checking:
+            await self._finish_quality_check()
+
+    async def _finish_quality_check(self):
+        state = self.state
+        if not state.quality_checking:
+            return
+        state.quality_checking = False
+
+        # Detach first, and never cancel the task we are currently running on:
+        # when the timeout itself calls this, cancelling self would raise
+        # CancelledError at the next await and the report would never be sent.
+        task = state.quality_timeout_task
+        state.quality_timeout_task = None
+        if task is not None and task is not asyncio.current_task():
+            task.cancel()
+
+        if state.quality_samples:
             report = quality_service.evaluate(state.quality_samples)
-            state.quality_samples = []
-            await _save_environment_check(self.session_id, report)
-            await self.send(text_data=json.dumps({"type": "quality_check_result", **report}))
+        else:
+            # Nothing was measurable. Reporting a pass here would be a lie, and
+            # reporting nothing strands the student, so name the likely cause
+            # and let them act on it.
+            report = {
+                "measurements": {},
+                "issues": [{
+                    "check": "face_not_visible",
+                    "message": (
+                        "We couldn't see your face during the check. Make sure the "
+                        "lens isn't covered, add some light in front of you, and "
+                        "check the right camera is selected."
+                    ),
+                }],
+                "passed": False,
+            }
+
+        state.quality_samples = []
+        await _save_environment_check(self.session_id, report)
+        await self.send(text_data=json.dumps({"type": "quality_check_result", **report}))
 
     async def _handle_object_result(self, obj_result):
         state = self.state

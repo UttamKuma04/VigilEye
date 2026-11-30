@@ -34,6 +34,12 @@ import { ExamSocket } from "../services/websocket";
 
 const HEARTBEAT_MS = 5000;
 
+// The server now always answers the camera check within its own 15s window,
+// so this only fires if the reply never arrives at all — a dropped socket, or
+// a message lost in transit. Either way a student must never be stranded on a
+// spinner in front of an exam they are being timed on.
+const QUALITY_CHECK_CLIENT_TIMEOUT_MS = 30000;
+
 function displayLetterFor(question, canonicalOption) {
   if (!canonicalOption || !question.display_to_canonical) return undefined;
   return Object.entries(question.display_to_canonical).find(
@@ -76,6 +82,24 @@ export default function Exam() {
   useEffect(() => {
     questionShownAtRef.current = Date.now();
   }, [index]);
+
+  useEffect(() => {
+    if (!qualityChecking) return undefined;
+    const timer = setTimeout(() => {
+      setQualityChecking(false);
+      setQualityResult({
+        passed: false,
+        issues: [
+          {
+            check: "no_response",
+            message:
+              "We couldn't finish the camera check — the connection may have dropped. You can carry on; your proctor will see that the check didn't complete.",
+          },
+        ],
+      });
+    }, QUALITY_CHECK_CLIENT_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [qualityChecking]);
 
   useEffect(() => {
     getSession(sessionId)

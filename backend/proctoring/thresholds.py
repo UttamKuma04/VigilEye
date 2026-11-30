@@ -55,6 +55,10 @@ LIVENESS_RANDOM_CHECK_MAX_S = 600   # latest a random mid-exam challenge may fir
 
 # A3 — pre-exam camera-quality check
 QUALITY_CHECK_FRAMES = 3
+# The check can only sample frames that contain a face, so a covered lens,
+# an unlit room or a camera that never streams would otherwise leave the
+# student on a spinner for ever. Always answer within this window.
+QUALITY_CHECK_TIMEOUT_S = 15
 CAMERA_TOO_LOW_PITCH_DEG = 25
 
 # A4 — evidence strips (short flip-book around each new event, not one frame)
