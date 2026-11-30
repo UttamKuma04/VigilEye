@@ -31,8 +31,12 @@ export default function RiskMeter({ score = 0, level = "NORMAL", showValue = tru
           />
         ))}
       </div>
+      {/* The number stays neutral and the meter carries the colour. A bold
+          red figure on every high row competes with the row marker for the
+          same job, and two loud signals for one fact is what made the table
+          look decorated rather than instrumented. */}
       {showValue && (
-        <Text className="vg-num" size="2" weight="bold" color={tone}>
+        <Text className="vg-num" size="2" weight="medium">
           {safeScore}
         </Text>
       )}

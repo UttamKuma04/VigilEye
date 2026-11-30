@@ -261,6 +261,19 @@ body {
   font-size: 10px !important;
   font-weight: 600;
   color: var(--gray-10);
+  /* A tinted header band gives the table a top edge to sit under, which is
+     what separates a table from a list of floating text. */
+  background: var(--gray-2);
+}
+
+/* Hairline separators rather than full-strength borders: enough to track a
+   row across six columns, not enough to draw attention on their own. */
+.vg-console td {
+  border-bottom: 1px solid var(--gray-a3);
+}
+
+.vg-console tbody tr:last-child td {
+  border-bottom: none;
 }
 
 /* No sticky header here. Radix sets overflow:hidden on both .rt-TableRoot

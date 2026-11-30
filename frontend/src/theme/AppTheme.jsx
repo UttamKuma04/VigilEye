@@ -1,49 +1,34 @@
 import { Theme } from "@radix-ui/themes";
 import { useEffect } from "react";
-import { useLocation } from "react-router-dom";
 
 /**
- * VigilEye runs two deliberately different environments out of one
- * design system:
+ * One appearance for the whole product.
  *
- *   student pages — light, calm, generous margins. Sitting a monitored
- *     exam is stressful enough on its own; a dark surveillance-looking
- *     console would add to that for no benefit, and the exam itself is
- *     long-form reading, which light handles better.
+ * The console ran dark originally on the reasoning that a proctor watches
+ * many live feeds at once and dark panels push colour-coded signals forward.
+ * That argument belongs to a 24/7 operations room; a proctor here works in a
+ * normally lit room, watching a handful of sessions, reading a table. Against
+ * that, splitting the appearance by route bought nothing and cost the thing
+ * that matters more — looking like one product rather than two.
  *
- *   proctor pages — a dark operations console. A proctor scans many
- *     live feeds, risk scores and colour-coded flags at once, and dark
- *     panels push those signals forward instead of competing with a
- *     bright field.
- *
- * Both share one accent, one gray and one type ramp, so the product
- * reads as a single system rather than two bolted-together apps.
+ * Blocking overlays still render dark locally (see OverlayShell): a modal
+ * moment should drop the lights on everything except the instruction.
  */
-const DARK_ROUTES = ["/proctor"];
-
 export default function AppTheme({ children }) {
-  const { pathname } = useLocation();
-  const appearance = DARK_ROUTES.some((prefix) => pathname.startsWith(prefix))
-    ? "dark"
-    : "light";
-
   useEffect(() => {
-    // Keeps native scrollbars, form controls and the overscroll area
-    // behind the app in step with the panel we just rendered — without
-    // this, a dark console sits on a white canvas when you bounce-scroll.
-    document.documentElement.style.colorScheme = appearance;
-  }, [appearance]);
+    // Keeps native scrollbars, form controls and the overscroll area in step
+    // with the panels we render.
+    document.documentElement.style.colorScheme = "light";
+  }, []);
 
   return (
     <Theme
-      appearance={appearance}
+      appearance="light"
       accentColor="indigo"
       grayColor="slate"
       radius="medium"
       scaling="100%"
-      // Solid panels in the console: translucency over dense tables
-      // costs legibility. The student side can afford the depth.
-      panelBackground={appearance === "dark" ? "solid" : "translucent"}
+      panelBackground="solid"
     >
       {children}
     </Theme>
