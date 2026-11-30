@@ -27,6 +27,7 @@ import { ErrorPanel, LoadingPanel } from "../components/PageState";
 import QualityCheckOverlay from "../components/QualityCheckOverlay";
 import QuestionCard, { QuestionRail } from "../components/QuestionCard";
 import StatusIndicators from "../components/StatusIndicators";
+import WatcherFace from "../components/WatcherFace";
 import { checkVirtualCamera, startBrowserMonitor } from "../services/browserMonitor";
 import { getAnswers, getSession, saveAnswer, submitExam } from "../services/exams";
 import { startAudioCapture, startFrameCapture } from "../services/mediaCapture";
@@ -68,6 +69,9 @@ export default function Exam() {
   // as "not in frame", and showing a red light before we have looked would be
   // a lie at the most anxious moment of the exam.
   const [faceVisible, setFaceVisible] = useState(null);
+  // Normalised gaze from the engine, 1.0 being its looking-away threshold.
+  // Absent until calibration gives it a baseline to measure against.
+  const [look, setLook] = useState(null);
   const [connected, setConnected] = useState(false);
 
   const [needsPreChecks, setNeedsPreChecks] = useState(false);
@@ -166,6 +170,7 @@ export default function Exam() {
           } else if (msg.type === "face_status") {
             const visible = msg.face === "DETECTED";
             setFaceVisible(visible);
+            if (msg.look) setLook(msg.look);
             // The student has stepped back into view — retire the nag at
             // once instead of leaving it to time out. Feedback that lags
             // the fix teaches people to ignore it.
@@ -441,6 +446,10 @@ export default function Exam() {
                     Monitored
                   </Badge>
                 </Flex>
+
+                {/* Shows what the detector currently believes about you,
+                    while you can still act on it. */}
+                <WatcherFace look={look} faceVisible={faceVisible} />
 
                 <div className="vg-video-frame" data-reticle="true">
                   <video

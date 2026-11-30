@@ -394,7 +394,11 @@ class ExamConsumer(AsyncWebsocketConsumer):
                 state.face_missing_event_open = False
                 await self._emit_close("FACE_NOT_DETECTED")
             state.face_missing_since = None
-            await self.send(text_data=json.dumps({"type": "face_status", "face": "DETECTED"}))
+            payload = {"type": "face_status", "face": "DETECTED"}
+            look = self._gaze_offset(result.get("gaze"))
+            if look is not None:
+                payload["look"] = look
+            await self.send(text_data=json.dumps(payload))
 
         state.recent_face_counts.append(face_count)
         state.face_multi_active = (
@@ -414,6 +418,32 @@ class ExamConsumer(AsyncWebsocketConsumer):
 
         await self._handle_gaze(result.get("gaze"))
         await self._handle_quality(result.get("quality"))
+
+    def _gaze_offset(self, gaze):
+        """Where the student is looking, relative to their own calibrated
+        centre, as x/y in [-1, 1].
+
+        1.0 is deliberately the point at which _handle_gaze would call this
+        'looking away', so the on-screen watcher's eyes reach the edge at
+        exactly the moment the system starts counting it against them. The
+        student can therefore see what the detector sees, rather than being
+        told about it afterwards on a report.
+
+        Returns None before calibration establishes a baseline — with nothing
+        to measure against, a centred gaze would be a guess presented as fact.
+        """
+        baseline = self.state.calibration_baseline
+        if not gaze or not baseline:
+            return None
+
+        def unit(value, limit):
+            return max(-1.0, min(1.0, value / limit))
+
+        return {
+            # Sign matches _handle_gaze: +yaw is RIGHT, +pitch is DOWN.
+            "x": round(unit(gaze["yaw"] - baseline["yaw"], thresholds.YAW_LIMIT_DEG), 3),
+            "y": round(unit(gaze["pitch"] - baseline["pitch"], thresholds.PITCH_LIMIT_DEG), 3),
+        }
 
     async def _handle_quality(self, quality):
         state = self.state
