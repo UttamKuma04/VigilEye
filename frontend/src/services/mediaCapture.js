@@ -17,6 +17,12 @@ export function startFrameCapture(videoEl, socket) {
 
   function sendFrame() {
     if (!socket.isOpen) return;
+    // Capture starts the instant getUserMedia resolves, but the element needs
+    // a moment more before it has decoded anything. drawImage on a video that
+    // is not ready paints nothing, so we would upload a black frame — which
+    // reads downstream as "no face" and can flag a student, or stall the
+    // pre-exam camera check, in the first seconds of their exam.
+    if (!videoEl || videoEl.readyState < 2 || !videoEl.videoWidth) return;
     ctx.drawImage(videoEl, 0, 0, 640, 480);
     canvas.toBlob(
       async (blob) => {
