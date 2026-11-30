@@ -16,6 +16,16 @@ SECRET_KEY = env("SECRET_KEY", default="django-insecure-dev-key-change-me")
 DEBUG = env.bool("DEBUG", default=True)
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
 
+# A placeholder SECRET_KEY in production would make every session cookie and
+# password-reset token forgeable, so refuse to boot rather than run insecurely.
+INSECURE_KEYS = {"django-insecure-dev-key-change-me", "change-me", ""}
+if not DEBUG and SECRET_KEY in INSECURE_KEYS:
+    raise RuntimeError(
+        "SECRET_KEY is still the development placeholder. Set a real one "
+        "(e.g. `python -c \"import secrets; print(secrets.token_urlsafe(64))\"`) "
+        "before running with DEBUG=False."
+    )
+
 INSTALLED_APPS = [
     "daphne",
     "django.contrib.admin",
@@ -35,6 +45,9 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # Serves Django's own static files (the admin CSS) with DEBUG=False, so a
+    # single-box deployment needs no shared static volume between containers.
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -110,8 +123,21 @@ TIME_ZONE = "UTC"
 USE_I18N = True
 USE_TZ = True
 
-STATIC_URL = "static/"
+STATIC_URL = "/static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"
+        if not DEBUG
+        else "django.contrib.staticfiles.storage.StaticFilesStorage"
+    },
+}
 
+# Evidence and snapshots are deliberately NOT served as public media: they go
+# through proctor-authenticated views in evidence/views.py. MEDIA_URL exists
+# only for Django's internal file handling — the reverse proxy must never
+# expose MEDIA_ROOT directly.
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
@@ -136,6 +162,29 @@ SIMPLE_JWT = {
 CORS_ALLOWED_ORIGINS = env.list(
     "CORS_ALLOWED_ORIGINS", default=["http://localhost:3000", "http://127.0.0.1:3000"]
 )
+
+# Behind a TLS-terminating proxy (CloudFront) --------------------------------
+#
+# CloudFront terminates HTTPS and forwards to the origin over HTTP, so without
+# this header Django believes every request is insecure: it would refuse to set
+# Secure cookies and reject admin logins as cross-origin. CloudFront always
+# sets X-Forwarded-Proto, so trusting it here is correct — but only because the
+# origin security group accepts traffic from CloudFront alone.
+if env.bool("BEHIND_TLS_PROXY", default=False):
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+# Django 4+ requires the scheme-qualified origin for any unsafe request that
+# carries a CSRF token, which includes logging into /admin/.
+CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
+
+if not DEBUG:
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    X_FRAME_OPTIONS = "DENY"
+    # Left off by default: with the origin reachable only over HTTP, a stray
+    # redirect here locks the site out. Enable once a real cert is on the box.
+    SECURE_SSL_REDIRECT = env.bool("SECURE_SSL_REDIRECT", default=False)
 
 # ML model paths (used from Phase 4 onward)
 ML_MODELS_DIR = BASE_DIR / "ml_models"

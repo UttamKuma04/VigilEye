@@ -1,0 +1,43 @@
+# Plain HTTP on :80 — CloudFront terminates TLS in front of this box, and
+# naming the site ":80" tells Caddy not to attempt its own certificate.
+# The origin security group only accepts CloudFront's prefix list, so this
+# port is not reachable from the internet at large.
+:80 {
+	encode gzip zstd
+
+	# Health probe that does not touch Django, for the bootstrap script.
+	handle /healthz {
+		respond "ok" 200
+	}
+
+	# Django owns the API, the websockets and the admin. reverse_proxy handles
+	# the WebSocket upgrade itself, so /ws/ needs no special casing.
+	@django path /api/* /ws/* /admin/* /static/*
+	handle @django {
+		reverse_proxy backend:8000 {
+			# Preserve what CloudFront saw, so Django can tell the request was
+			# HTTPS end-to-end (see SECURE_PROXY_SSL_HEADER in settings.py).
+			header_up X-Forwarded-Proto {header.X-Forwarded-Proto}
+			header_up X-Forwarded-For {remote_host}
+			header_up Host {host}
+
+			# Frame and audio uploads stream over long-lived sockets; the
+			# default 30s would sever an exam mid-session.
+			transport http {
+				read_timeout 0
+				write_timeout 0
+			}
+		}
+	}
+
+	# NOTE: /media/ is deliberately absent. Evidence frames and snapshots are
+	# served only through proctor-authenticated Django views; exposing
+	# MEDIA_ROOT here would make every student's screenshots public.
+
+	# Everything else is the single-page app.
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

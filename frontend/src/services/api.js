@@ -1,6 +1,10 @@
 import axios from "axios";
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+// An explicitly empty VITE_API_URL means "same origin", which is how the
+// deployed build runs: the API, the websockets and the static app are all
+// served from one host behind CloudFront. `??` rather than `||` so the
+// empty string survives instead of falling back to the dev server.
+const API_BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
 const api = axios.create({ baseURL: `${API_BASE_URL}/api` });
 
@@ -50,7 +54,12 @@ export function clearSession() {
 }
 
 export function wsBaseUrl() {
-  return API_BASE_URL.replace(/^http/, "ws");
+  if (API_BASE_URL) return API_BASE_URL.replace(/^http/, "ws");
+  // Same-origin deploy: derive the socket URL from the page itself, so an
+  // https page gets wss (a ws:// socket from an https page is blocked) and
+  // no hostname has to be baked in at build time.
+  const { protocol, host } = window.location;
+  return `${protocol === "https:" ? "wss" : "ws"}://${host}`;
 }
 
 /**
