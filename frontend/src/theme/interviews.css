@@ -1,302 +1,214 @@
-/* AI interview room and report. Colours resolve through Radix steps, as in
-   tokens.css. */
+/* The interview room, its setup page and the report. */
 
-/* Room layout ------------------------------------------------------ */
+/* Setup ------------------------------------------------------------ */
 
-.iv-room {
-  display: flex;
-  justify-content: center;
+.iv-kind {
+  flex-direction: column;
+  align-items: flex-start !important;
+  gap: 16px !important;
   height: 100%;
-  min-height: 0;
+  padding: 20px !important;
+  border-radius: var(--corner-l) !important;
+  text-align: left;
 }
+.iv-kind::before,
+.iv-kind::after { border-radius: inherit !important; inset: 0 !important; }
+.iv-kind::before { background: var(--page) !important; transition: background 0.2s; }
+.iv-kind::after { box-shadow: none !important; outline: 0 !important; }
+.iv-kind:hover::before { background: var(--pale) !important; }
+.iv-kind[data-state="checked"] { color: #fff; }
+.iv-kind[data-state="checked"]::before { background: var(--blue) !important; }
+.iv-kind:focus-visible::after { outline: 3px solid var(--orange) !important; outline-offset: 2px; }
+.iv-kind strong { display: block; font: 650 25px/1.2 var(--display); }
 
-.iv-side {
-  flex: 1 1 0;
-  min-width: 0;
-  max-width: 46rem;
-  min-height: 0;
-}
+.kp { width: 100%; max-width: 170px; }
+.kp-a { fill: #fff; }
+.kp-b { fill: var(--orange); }
+.kp-c { fill: var(--line); }
+.kp-ink { fill: var(--ink); }
+.kp-line { stroke: var(--line); }
+.kp-line[data-on="b"] { stroke: var(--ink); }
+.kp-line,
+.kp-type { fill: none; stroke-width: 5; stroke-linecap: round; }
+.kp-type { stroke: #fff; stroke-dasharray: 1; }
+.kp-type[data-on="orange"] { stroke: var(--orange); }
+.kp-link { fill: none; stroke: var(--line); stroke-width: 4; stroke-dasharray: 1; }
+.kp-pop { transform-box: fill-box; transform-origin: center; }
+[data-state="checked"] .kp-pop { animation: ov-pop 0.4s var(--settle) calc(var(--n) * 0.16s) both; }
+[data-state="checked"] .kp-type { animation: ov-draw 0.35s linear calc(var(--n) * 0.24s) both; }
+[data-state="checked"] .kp-link { animation: ov-draw 0.7s ease-in-out 0.3s both; }
+@keyframes ov-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 
-/* The work is the subject; the conversation sits beside it. */
-.iv-room[data-split="true"] .iv-side {
-  flex: 0 0 clamp(22rem, 36vw, 32rem);
-  border-left: 1px solid var(--gray-a4);
-}
+.iv-topic { padding: 9px 18px 9px 12px; border-radius: var(--corner-s); background: var(--page); cursor: pointer; }
+.iv-topic:hover { background: var(--pale); }
 
-.iv-work {
-  flex: 1 1 0;
-  min-width: 0;
-  min-height: 0;
+.iv-past { padding-block: 6px !important; }
+.iv-past-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 14px 8px; }
+.iv-past-row + .iv-past-row { border-top: 2px solid var(--page); }
+.iv-past-score { flex: none; display: grid; place-items: center; width: 64px; height: 52px; border-radius: 16px 19px 15px 20px; background: var(--blue); color: #fff; font-size: 27px; }
+.iv-past-score[data-none="true"] { background: var(--pale); color: var(--blue); }
+
+/* Room ------------------------------------------------------------- */
+
+.iv-room { display: flex; height: 100%; min-height: 0; }
+.iv-side { flex: 1 1 0; min-width: 0; min-height: 0; background: var(--page); }
+.iv-work { flex: 1 1 0; min-width: 0; min-height: 0; background: #fff; }
+
+.iv-stage {
+  flex: 0 0 38%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 28px 32px 34px;
+  background: var(--blue);
+  color: #fff;
 }
+.iv-stage .face { width: min(112%, 440px, 52svh); flex: 0 1 auto; min-height: 0; translate: 9% 0; }
+.iv-stage-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 20px; width: 100%; font-weight: 550; }
+.iv-stage-steps { display: flex; gap: 6px; width: 100%; }
+.iv-stage-steps i { flex: 1; height: 8px; border-radius: 4px; background: var(--blue-deep); transition: background 0.4s; }
+.iv-stage-steps i[data-state="done"] { background: #fff; }
+.iv-stage-steps i[data-state="now"] { background: var(--orange); }
+.iv-stage-caption { display: flex; align-items: center; gap: 14px; min-height: 1.3em; margin: 0; font: 650 30px/1.3 var(--display); }
+.iv-stage-caption .bars { height: 26px; }
+
+/* Next to code or a drawing there is only room for a strip. */
+.iv-room:has(.iv-stage[data-compact="true"]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(23rem, 37vw, 34rem);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.iv-room:has(.iv-stage[data-compact="true"]) .iv-work { grid-row: 1 / 3; height: 100%; }
+.iv-stage[data-compact="true"] { flex-direction: row; justify-content: flex-start; padding: 12px 20px 12px 16px; }
+.iv-stage[data-compact="true"] .face { order: -1; flex: none; width: 104px; margin: -6px -14px -6px 0; translate: 0 0; }
+.iv-stage[data-compact="true"] .iv-stage-top { flex: 1; gap: 8px 16px; }
+.iv-stage[data-compact="true"] .iv-stage-caption { display: none; }
 
 @media (min-width: 900px) {
-  /* One screen, two panes that scroll on their own, so the composer and the
-     code are always both in reach. */
-  .vg-shell[data-fill] { height: 100svh }
-  .vg-shell[data-fill] > main { min-height: 0 }
+  /* One screen: each pane scrolls on its own, so the answer box stays in reach. */
+  .vg-shell[data-fill] { height: 100svh; }
+  .vg-shell[data-fill] > main { min-height: 0; }
 }
-
 @media (max-width: 899px) {
-  .iv-room { flex-direction: column; justify-content: flex-start }
-  .iv-room[data-split="true"] { height: auto }
-  .iv-room[data-split="true"] .iv-work { flex: none; height: 26rem }
-  .iv-room[data-split="true"] .iv-side {
-    flex: none;
-    width: 100%;
-    max-width: none;
-    height: 85svh;
-    border-left: none;
-    border-top: 1px solid var(--gray-a4);
-  }
-  .iv-room[data-split="false"] { height: calc(100svh - 61px) }
-}
-
-.iv-progress {
-  flex: none;
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--gray-a4);
+  .iv-room { flex-direction: column; height: calc(100svh - 66px); }
+  .iv-stage { flex: none; flex-direction: row; justify-content: flex-start; padding: 10px 20px 10px 14px; }
+  .iv-stage .face { order: -1; flex: none; width: 96px; margin: -6px -12px -6px 0; translate: 0 0; }
+  .iv-stage-top { flex: 1; gap: 8px 16px; }
+  .iv-stage-caption { display: none; }
+  .iv-room:has(.iv-stage[data-compact="true"]) { display: flex; height: auto; }
+  .iv-room:has(.iv-stage[data-compact="true"]) .iv-work { flex: none; height: 27rem; }
+  .iv-room .iv-work:has(.iv-board) { height: auto !important; }
+  .iv-work .iv-board { flex: none; height: 23rem; }
+  .iv-room:has(.iv-stage[data-compact="true"]) .iv-side { flex: none; height: 85svh; }
 }
 
 /* Conversation ----------------------------------------------------- */
 
-.iv-chat {
-  position: relative;
-  flex: 1 1 0;
-  min-height: 0;
-}
+.iv-chat { position: relative; flex: 1 1 0; min-height: 0; }
+.iv-chat-scroll { height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+.iv-chat-scroll:focus-visible { outline: 3px solid var(--orange); outline-offset: -3px; }
+.iv-chat-lines { width: 100%; max-width: 48rem; margin-inline: auto; padding: 24px; }
+.iv-latest { position: absolute !important; bottom: 14px; left: 50%; translate: -50% 0; animation: ov-pop 0.25s var(--settle); }
 
-.iv-chat-scroll {
-  height: 100%;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
+.iv-message { max-width: 86%; }
+.iv-message[data-mine="true"] { align-self: flex-end; }
+.iv-bubble { width: fit-content; max-width: 100%; padding: 14px 20px; border-radius: 22px 20px 23px 5px; background: #fff; transform-origin: 0 100%; }
+.iv-message[data-mine="true"] .iv-bubble { margin-left: auto; border-radius: 21px 23px 5px 22px; background: var(--blue); color: #fff; transform-origin: 100% 100%; }
+/* The question is what people look back for. */
+.iv-message[data-kind="QUESTION"] .iv-prose:first-child { font: 600 23px/1.3 var(--display); }
+.iv-message[data-kind="FOLLOW_UP"] .iv-bubble { background: #ffe3cc; }
+.iv-message[data-fresh="true"] .iv-bubble { animation: iv-say 0.42s var(--settle); }
+@keyframes iv-say { from { opacity: 0; scale: 0.8; translate: 0 14px; } }
+.iv-word { animation: ov-show 0.22s ease-out both; }
+.iv-attached { margin: 8px 0 0; font-size: 15px; font-weight: 550; color: #ffd2ae; }
 
-.iv-chat-scroll:focus-visible {
-  outline: 2px solid var(--focus-8);
-  outline-offset: -2px;
-}
-
-.iv-latest {
-  position: absolute !important;
-  bottom: var(--space-3);
-  left: 50%;
-  translate: -50% 0;
-  box-shadow: var(--shadow-3);
-}
-
-.iv-message { max-width: 88% }
-.iv-message[data-mine="true"] { align-self: flex-end }
-
-.iv-bubble {
-  padding: var(--space-3);
-  border-radius: var(--radius-4);
-  background: var(--gray-3);
-}
-
-.iv-message[data-mine="true"] .iv-bubble { background: var(--accent-4) }
-
-/* The question is what they keep looking back for. */
-.iv-message[data-kind="QUESTION"] .iv-bubble {
-  background: var(--color-panel-solid);
-  box-shadow: inset 0 0 0 1px var(--gray-a6);
-}
-
-.iv-attached { color: var(--accent-11) }
-
-.iv-prose {
-  margin: 0;
-  font-size: var(--font-size-2);
-  line-height: 1.55;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
+.iv-prose { margin: 0; font-size: 17px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.iv-prose + .iv-prose,
 .iv-prose + .iv-pre,
-.iv-pre + .iv-prose { margin-top: var(--space-2) }
+.iv-pre + .iv-prose { margin-top: 12px; }
+.iv-pre { margin: 0; padding: 18px 20px; overflow-x: auto; border-radius: var(--corner-m); background: var(--ink); color: #fff; font: 15px/1.65 var(--code-font-family); }
 
-.iv-pre {
-  margin: 0;
-  padding: var(--space-3);
-  overflow-x: auto;
-  border-radius: var(--radius-3);
-  background: var(--gray-a3);
-  font-family: var(--code-font-family);
-  font-size: 12.5px;
-  line-height: 1.55;
-}
+.iv-thinking { display: flex; align-items: center; gap: 14px; font-weight: 550; }
+.iv-thinking .iv-bubble { display: flex; align-items: center; height: 54px; animation: iv-say 0.42s var(--settle); }
+.iv-thinking .dots i { background: var(--blue); }
 
-.iv-dots { display: inline-flex; gap: 3px }
+.ov-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-.iv-dots i {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--gray-9);
-  animation: iv-dot 1.1s ease-in-out infinite;
-}
+/* Answer box ------------------------------------------------------- */
 
-.iv-dots i:nth-child(2) { animation-delay: 0.15s }
-.iv-dots i:nth-child(3) { animation-delay: 0.3s }
+.iv-composer { flex: none; padding: 18px 24px 22px; background: #fff; }
+.iv-composer > * { max-width: 45rem; margin-inline: auto; }
+.iv-turn-title { font: 600 20px/1.3 var(--display) !important; }
 
-@keyframes iv-dot {
-  0%, 60%, 100% { opacity: 0.3 }
-  30%           { opacity: 1 }
-}
+/* An open microphone is the only thing in here with colour and movement. */
+.iv-turn-mic { position: relative; flex: none; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 17px 20px 16px 21px; background: var(--page); color: var(--gray-9); transition: background 0.2s, color 0.2s; }
+.iv-turn-mic svg { width: 22px; height: 22px; }
+.iv-turn[data-state="open"] .iv-turn-mic { background: var(--orange); color: var(--ink); }
+.iv-turn[data-state="error"] .iv-turn-mic { background: var(--red-3); color: var(--rust); }
+.iv-turn[data-state="open"] .iv-turn-mic::after { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 3px solid var(--orange); animation: iv-listening 1.6s ease-out infinite; }
+@keyframes iv-listening { from { scale: 1; opacity: 0.8; } to { scale: 1.45; opacity: 0; } }
 
-/* Composer --------------------------------------------------------- */
+/* Two lines are kept free so nothing jumps while words stream in; past that,
+   the newest words are the ones that stay visible. */
+.iv-hint { display: flex; flex-direction: column; justify-content: flex-start; height: 2.7em; line-height: 1.35 !important; overflow: hidden; }
+.iv-hint[data-interim="true"] > span { margin-bottom: auto; }
+.iv-hint[data-interim="true"] { justify-content: flex-end; color: var(--blue); font-weight: 550; }
 
-.iv-composer {
-  flex: none;
-  padding: var(--space-3) var(--space-4) var(--space-4);
-  border-top: 1px solid var(--gray-a4);
-}
+/* Code and drawing ------------------------------------------------- */
 
-/* The microphone's state is the one thing to read at a glance, so an open
-   microphone is the only coloured, moving thing in the panel. */
-.iv-turn-mic {
-  position: relative;
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: var(--gray-a3);
-  color: var(--gray-a9);
-}
+.iv-work-bar { flex: none; padding: 12px 18px; background: var(--pale); }
+.iv-editor { flex: 1 1 0; min-height: 0; overflow: hidden; font-size: 16px; }
+.iv-editor .cm-editor.cm-focused { outline: none; }
+.iv-editor .cm-scroller { font-family: var(--code-font-family); }
+.iv-editor .cm-gutters { border: 0; background: var(--page); color: var(--gray-10); }
+.iv-output { flex: none; max-height: 34%; margin: 0; padding: 16px 20px; overflow: auto; background: var(--ink); color: #fff; font: 15px/1.6 var(--code-font-family); white-space: pre-wrap; animation: ov-rise 0.25s var(--settle); }
+.iv-output[data-failed="true"] { color: #ffc08f; }
 
-.iv-turn[data-state="open"] .iv-turn-mic { background: var(--accent-9); color: var(--accent-contrast) }
-.iv-turn[data-state="error"] .iv-turn-mic { background: var(--red-a3); color: var(--red-11) }
-
-.iv-turn[data-state="open"] .iv-turn-mic::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  border: 2px solid var(--accent-9);
-  animation: iv-listening 1.8s ease-out infinite;
-}
-
-@keyframes iv-listening {
-  from { transform: scale(1);   opacity: 0.7 }
-  to   { transform: scale(1.5); opacity: 0 }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .iv-turn-mic::after { animation: none !important }
-}
-
-/* Two lines are reserved so nothing moves while speech streams in; when it
-   runs longer, the newest words are the ones that stay visible. */
-.iv-hint {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  height: 2.6em;
-  line-height: 1.3 !important;
-  overflow: hidden;
-  color: var(--gray-11);
-}
-
-.iv-hint:not([data-interim="true"]) { justify-content: flex-start }
-.iv-hint[data-interim="true"] { color: var(--accent-11) }
-
-/* Code ------------------------------------------------------------- */
-
-.iv-work-bar {
-  flex: none;
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--gray-a4);
-}
-
-.iv-editor {
-  flex: 1 1 0;
-  min-height: 0;
-  overflow: hidden;
-  font-size: 13.5px;
-}
-
-.iv-editor .cm-editor.cm-focused { outline: none }
-.iv-editor .cm-scroller { font-family: var(--code-font-family) }
-
-.iv-output {
-  flex: none;
-  max-height: 32%;
-  margin: 0;
-  padding: var(--space-3);
-  overflow: auto;
-  border-top: 1px solid var(--gray-a4);
-  background: var(--gray-2);
-  font-family: var(--code-font-family);
-  font-size: 12.5px;
-  line-height: 1.5;
-  white-space: pre-wrap;
-}
-
-.iv-output[data-failed="true"] { color: var(--red-11) }
-
-/* Whiteboard ------------------------------------------------------- */
-
-.iv-board {
-  flex: 1 1 0;
-  min-height: 0;
-}
-
-.iv-notes {
-  flex: none;
-  padding: var(--space-2) var(--space-3) var(--space-3);
-  border-top: 1px solid var(--gray-a4);
-}
-
-.iv-node {
-  min-width: 8rem;
-  max-width: 12rem;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--gray-a7);
-  border-radius: var(--radius-3);
-  background: var(--color-panel-solid);
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-
-.iv-node small {
-  display: block;
-  color: var(--gray-11);
-  font-size: 10px;
-}
-
-.iv-node strong { font-size: 13px; font-weight: 600 }
-
-/* Stores of data are shaded: which boxes hold state is the first thing a
-   design gets asked about. */
-.iv-node:is([data-type="database"], [data-type="cache"], [data-type="queue"], [data-type="storage"]) {
-  background: var(--accent-3);
-  border-color: var(--accent-7);
-}
-
-.react-flow__node.selected .iv-node { box-shadow: 0 0 0 2px var(--accent-8) }
-.react-flow__handle { width: 9px; height: 9px; background: var(--accent-9) }
+.iv-board { flex: 1 1 0; min-height: 0; background: var(--page); }
+.iv-notes { flex: none; padding: 12px 18px 18px; }
+.iv-notes label { display: block; margin-bottom: 6px; }
+.iv-node { min-width: 8.5rem; max-width: 13rem; padding: 10px 16px; border: 3px solid var(--blue); border-radius: 14px 17px 13px 18px; background: #fff; color: var(--ink); text-align: center; overflow-wrap: anywhere; animation: ov-pop 0.25s var(--settle); }
+.iv-node small { display: block; font-size: 12px; }
+.iv-node strong { font: 600 17px/1.25 var(--display); }
+/* Boxes that hold data are filled: where the state lives gets asked first. */
+.iv-node:is([data-type="database"], [data-type="cache"], [data-type="queue"], [data-type="storage"]) { background: var(--blue); color: #fff; }
+.react-flow__node.selected .iv-node { outline: 4px solid var(--orange); outline-offset: 2px; }
+.react-flow__handle { width: 12px; height: 12px; border: 2px solid #fff; background: var(--orange); }
+.react-flow__edge-path { stroke: var(--blue) !important; stroke-width: 3; }
+.react-flow__edge.selected .react-flow__edge-path { stroke: var(--orange) !important; }
+.react-flow__arrowhead * { stroke: var(--blue) !important; fill: var(--blue) !important; }
+.react-flow__edge-text { fill: var(--ink); font: 550 14px var(--default-font-family); }
+.react-flow__controls { box-shadow: none; }
 
 /* Report ----------------------------------------------------------- */
 
-.iv-transcript {
-  padding: var(--space-3);
-  border-radius: var(--radius-3);
-  background: var(--gray-2);
+.pen-score { position: relative; flex: none; padding: 12px 22px; font: 600 20px/1 var(--display); color: var(--blue); }
+.pen-score b { font-size: 32px; font-weight: 700; }
+.pen-score svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.pen-score path { fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 1; animation: ov-draw 0.8s ease-in-out 0.35s both; }
+.pen-score[data-big="true"] { margin: 0 10px 26px 0; padding: 26px 44px; font-size: 30px; color: var(--ink); }
+.pen-score[data-big="true"] b { font-size: 76px; }
+@media (max-width: 640px) {
+  .pen-score[data-big="true"] { padding: 18px 26px; font-size: 20px; margin-right: 0; }
+  .pen-score[data-big="true"] b { font-size: 46px; }
 }
 
-.iv-report-board {
-  display: flex;
-  height: 22rem;
-  border: 1px solid var(--gray-a5);
-  border-radius: var(--radius-3);
-  overflow: hidden;
-}
+.iv-summary { margin: 0; max-width: 62ch; line-height: 1.5 !important; }
+/* A stroke of pen under a heading: blue for right, rust for missing. */
+.iv-pen { padding-bottom: 4px; border-bottom: 4px solid var(--blue); }
+.iv-pen[data-gap="true"] { border-color: var(--rust); }
 
-.iv-report-board .react-flow__handle { visibility: hidden }
+.iv-transcript { display: flex; flex-direction: column; gap: 18px; padding: 22px; border-radius: var(--corner-l); background: var(--page); }
+.iv-transcript .iv-message[data-kind="QUESTION"] .iv-prose:first-child { font-size: 19px; }
+.iv-report-board { display: flex; height: 24rem; border-radius: var(--corner-l); overflow: hidden; }
+.iv-report-board .react-flow__handle { visibility: hidden; }
 
 @media print {
-  .vg-topbar, .iv-noprint { display: none !important }
-  .iv-pre { white-space: pre-wrap }
-  .iv-message { break-inside: avoid }
+  /* Browsers drop backgrounds on paper, which would leave white text on white. */
+  * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .vg-topbar, .iv-noprint, .ov-back { display: none !important; }
+  .iv-pre { white-space: pre-wrap; }
+  .iv-message { break-inside: avoid; }
 }

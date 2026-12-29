@@ -1,0 +1,94 @@
+/*
+ * The logo's colours as Radix scales, so every Radix component picks them up:
+ * blue replaces indigo, the greys lean towards the ink, and "red" is a burnt
+ * orange that sits with the logo's own. Generated once; the alpha steps are the
+ * same colours over white.
+ */
+:root,
+.light,
+.light-theme {
+  --indigo-1: #fcfdff;
+  --indigo-2: #f5f8fe;
+  --indigo-3: #e9effc;
+  --indigo-4: #dbe5fb;
+  --indigo-5: #c9d8f8;
+  --indigo-6: #b4c8f3;
+  --indigo-7: #98b1ea;
+  --indigo-8: #7594df;
+  --indigo-9: #244bb8;
+  --indigo-10: #1f41a3;
+  --indigo-11: #244bb8;
+  --indigo-12: #14234f;
+  --indigo-a1: #0055ff03;
+  --indigo-a2: #004ce60a;
+  --indigo-a3: #0b4ede17;
+  --indigo-a4: #074ce325;
+  --indigo-a5: #054adf37;
+  --indigo-a6: #0044d64b;
+  --indigo-a7: #003ecb67;
+  --indigo-a8: #023bc48b;
+  --indigo-a9: #012eaddc;
+  --indigo-a10: #002796e0;
+  --indigo-a11: #012eaddc;
+  --indigo-a12: #011141ec;
+  --indigo-contrast: #fff;
+  --indigo-surface: #f5f8fe;
+  --indigo-indicator: #244bb8;
+  --indigo-track: #244bb8;
+  --slate-1: #fcfdff;
+  --slate-2: #f7f9fd;
+  --slate-3: #eef2fa;
+  --slate-4: #e5eaf6;
+  --slate-5: #dae1f1;
+  --slate-6: #cdd6e9;
+  --slate-7: #b9c5de;
+  --slate-8: #97a6c7;
+  --slate-9: #6e7ea6;
+  --slate-10: #5d6d99;
+  --slate-11: #465683;
+  --slate-12: #14234f;
+  --slate-a1: #0055ff03;
+  --slate-a2: #0040bf08;
+  --slate-a3: #003cb411;
+  --slate-a4: #0031a71a;
+  --slate-a5: #0736a126;
+  --slate-a6: #002e8f32;
+  --slate-a7: #002c8746;
+  --slate-a8: #00257668;
+  --slate-a9: #001c6291;
+  --slate-a10: #00195ea2;
+  --slate-a11: #001654b9;
+  --slate-a12: #011141ec;
+  --slate-contrast: #fff;
+  --slate-surface: #f7f9fd;
+  --slate-indicator: #6e7ea6;
+  --slate-track: #6e7ea6;
+  --red-1: #fffcfa;
+  --red-2: #fff6f0;
+  --red-3: #ffebdf;
+  --red-4: #ffdcc8;
+  --red-5: #ffccaf;
+  --red-6: #fbb993;
+  --red-7: #f5a273;
+  --red-8: #ee8a52;
+  --red-9: #c9400c;
+  --red-10: #b5390a;
+  --red-11: #ae3a0b;
+  --red-12: #56200a;
+  --red-a1: #ff802a06;
+  --red-a2: #ff701010;
+  --red-a3: #ff600020;
+  --red-a4: #ff5d0037;
+  --red-a5: #ff5c0050;
+  --red-a6: #f65b026d;
+  --red-a7: #ed56008c;
+  --red-a8: #e65300ad;
+  --red-a9: #c63700f3;
+  --red-a10: #b23100f5;
+  --red-a11: #aa3100f4;
+  --red-a12: #4f1700f5;
+  --red-contrast: #fff;
+  --red-surface: #fff6f0;
+  --red-indicator: #c9400c;
+  --red-track: #c9400c;
+}

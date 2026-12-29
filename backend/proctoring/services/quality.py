@@ -52,14 +52,14 @@ def evaluate(measurements):
 
     issues = []
     if avg["face_brightness"] < FACE_DARK_THRESHOLD:
-        issues.append({"check": "too_dark", "message": "Your face is too dark. Add front light."})
+        issues.append({"check": "too_dark", "message": "Your face is hard to see. Put a light in front of you."})
     if avg["background_brightness"] - avg["face_brightness"] > BACKLIT_DIFF_THRESHOLD:
-        issues.append({"check": "backlit", "message": "Bright light behind you. Face the light."})
+        issues.append({"check": "backlit", "message": "There's a bright light behind you. Turn to face it."})
     if avg["sharpness"] < BLUR_THRESHOLD:
-        issues.append({"check": "blurry", "message": "Camera is blurry. Clean the lens."})
+        issues.append({"check": "blurry", "message": "The picture is blurry. Wipe the camera lens."})
     if avg["face_width_ratio"] < MIN_FACE_WIDTH_RATIO:
         issues.append({"check": "too_far", "message": "Move closer to the camera."})
     if avg["offcenter_ratio"] > MAX_OFFCENTER_RATIO:
-        issues.append({"check": "off_centre", "message": "Centre your face in the frame."})
+        issues.append({"check": "off_centre", "message": "Move so your face is in the middle of the picture."})
 
     return {"measurements": avg, "issues": issues, "passed": len(issues) == 0}

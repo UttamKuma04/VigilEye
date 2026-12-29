@@ -78,18 +78,18 @@ export function describeApiError(err, fallback = "Something went wrong.") {
       if (msg) return msg;
     }
     console.error("API error response:", err.response.status, data);
-    return `${fallback} (server returned ${err.response.status})`;
+    return fallback;
   }
   if (err.request) {
     console.error(
       "No response received for request to",
       err.config?.url,
-      "— check that the backend is running and that this page's origin",
+      "Check that the backend is running and that this page's origin",
       window.location.origin,
       "is in the backend's CORS_ALLOWED_ORIGINS.",
       err
     );
-    return `${fallback} Could not reach the server from ${window.location.origin} — it may be down, or this page's address isn't allowed by the server's CORS settings.`;
+    return `${fallback} We couldn’t reach the server. Check your internet connection.`;
   }
   console.error("Request setup error:", err);
   return fallback;

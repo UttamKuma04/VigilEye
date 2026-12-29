@@ -1,87 +1,46 @@
-import { CheckCircledIcon } from "@radix-ui/react-icons";
-import { Box, Button, Flex, Spinner, Text } from "@radix-ui/themes";
-import { OverlayShell } from "./CalibrationOverlay";
+import { Button, Text } from "@radix-ui/themes";
+import { OverlayShell, OverlayTitle } from "./CalibrationOverlay";
+import Face from "./Face";
 
 /**
- * Camera problems are nearly always fixable in ten seconds — move a lamp,
- * close a blind — so each issue is phrased as the fix rather than as a
- * fault, and the student can continue regardless. Blocking someone out of
- * an exam over backlighting would be worse than a few noisy frames.
+ * Camera problems are usually fixed in ten seconds, so each one is worded as
+ * the fix, and nobody is kept out of an exam over bad lighting.
  */
 export default function QualityCheckOverlay({ checking, result, onContinue }) {
+  if (checking) {
+    return (
+      <OverlayShell title="Checking your camera">
+        <Face mood="think" />
+        <OverlayTitle>Checking your camera</OverlayTitle>
+        <Text as="p">Sit the way you will during the exam.</Text>
+      </OverlayShell>
+    );
+  }
+  if (!result) return null;
+  if (result.passed) {
+    return (
+      <OverlayShell title="We can see you clearly">
+        <Face mood="happy" />
+        <OverlayTitle>We can see you clearly</OverlayTitle>
+        <Text as="p">One more short step, then your exam.</Text>
+        <Button size="3" onClick={onContinue}>
+          Continue
+        </Button>
+      </OverlayShell>
+    );
+  }
   return (
-    <OverlayShell width="440px">
-      {checking && (
-        <Flex direction="column" align="center" gap="3" py="2">
-          <Spinner size="3" />
-          <Text as="div" size="3" weight="bold">
-            Checking your camera
-          </Text>
-          <Text size="2" color="gray" align="center">
-            Looking at lighting, sharpness and framing.
-          </Text>
-        </Flex>
-      )}
-
-      {!checking && result && (
-        <Flex direction="column" gap="4">
-          {result.passed ? (
-            <Flex direction="column" align="center" gap="2">
-              <Box style={{ color: "var(--jade-11)", display: "flex" }}>
-                <CheckCircledIcon width="24" height="24" />
-              </Box>
-              <Text as="div" size="3" weight="bold">
-                Your camera looks good
-              </Text>
-              <Text size="2" color="gray" align="center">
-                Nothing to adjust. You can start the exam.
-              </Text>
-            </Flex>
-          ) : (
-            <Box>
-              <Text as="div" size="3" weight="bold" mb="1">
-                A few things worth fixing
-              </Text>
-              <Text as="p" size="2" color="gray" style={{ margin: "0 0 14px" }}>
-                You can continue either way — these just make it less likely
-                that something harmless gets flagged.
-              </Text>
-              <Flex direction="column" gap="2">
-                {result.issues.map((issue) => (
-                  <Flex
-                    key={issue.check}
-                    gap="2"
-                    align="start"
-                    p="2"
-                    style={{
-                      borderRadius: "var(--radius-2)",
-                      background: "var(--gray-a3)",
-                    }}
-                  >
-                    <Box
-                      flexShrink="0"
-                      mt="1"
-                      style={{
-                        width: 6,
-                        height: 6,
-                        borderRadius: "50%",
-                        background: "var(--gray-9)",
-                      }}
-                    />
-                    <Text size="2" style={{ color: "var(--gray-12)" }}>
-                      {issue.message}
-                    </Text>
-                  </Flex>
-                ))}
-              </Flex>
-            </Box>
-          )}
-
-          <Button size="3" onClick={onContinue}>
-            {result.passed ? "Continue" : "Continue anyway"}
-          </Button>
-        </Flex>
-      )}
+    <OverlayShell title="Your camera could be better" width="500px">
+      <OverlayTitle>Your camera could be better</OverlayTitle>
+      <Text as="p">Fixing this now makes it less likely that something harmless gets flagged.</Text>
+      <ul className="ov-list" style={{ marginTop: 20, textAlign: "left" }}>
+        {result.issues.map((issue) => (
+          <li key={issue.check}>{issue.message}</li>
+        ))}
+      </ul>
+      <Button size="3" onClick={onContinue}>
+        Continue anyway
+      </Button>
     </OverlayShell>
   );
 }

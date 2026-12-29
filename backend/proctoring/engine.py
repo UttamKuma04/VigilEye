@@ -154,13 +154,13 @@ def enroll(image_payloads):
     for payload in image_payloads:
         img = decode_jpeg(payload)
         if img is None:
-            raise EnrollmentError("Could not read one of the captured images.")
+            raise EnrollmentError("One of the pictures didn't come through.")
 
         faces = fs.detect(img)
         if not faces:
-            raise EnrollmentError("No face found. Please face the camera directly.")
+            raise EnrollmentError("We couldn't find your face. Look straight at the camera.")
         if len(faces) > 1:
-            raise EnrollmentError("More than one face found. Make sure you are alone in frame.")
+            raise EnrollmentError("There's someone else in the picture. Make sure you're alone.")
 
         face = faces[0]
         if face[2] < MIN_FACE_WIDTH_PX:

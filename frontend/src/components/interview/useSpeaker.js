@@ -47,7 +47,7 @@ export default function useSpeaker(interviewId) {
         setNotice(
           err.name === "NotAllowedError"
             ? "Your browser blocked the sound. Press the speaker beside a question to hear it."
-            : "The interviewer's voice is unavailable, so please read the questions."
+            : "The voice isn’t working right now, so please read the questions."
         );
       }
       if (run.current === current) setSpeakingId(null);

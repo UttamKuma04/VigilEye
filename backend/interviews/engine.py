@@ -237,7 +237,7 @@ def skip(interview, last_message_id):
             item=item,
             role=Msg.Role.CANDIDATE,
             kind=Msg.Kind.SKIP,
-            text="Skipped to the next question." if answered else "Skipped this question.",
+            text="You moved on to the next question." if answered else "You skipped this question.",
         )
         _close(item, Item.ANSWERED if answered else Item.SKIPPED)
         _ask_next(interview)

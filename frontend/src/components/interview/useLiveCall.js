@@ -109,7 +109,7 @@ export default function useLiveCall({ interviewId, clipPlaying, busy, onPhrase, 
       if (!c.ready) return c.settle(false);
       stop();
       if (Date.now() - c.readyAt > REDIAL_AFTER_MS) latest.current.onDrop();
-      else setError("The voice connection dropped.");
+      else setError("The voice connection dropped");
     };
     room
       .on(livekit.RoomEvent.TrackSubscribed, (track) => {
@@ -135,7 +135,7 @@ export default function useLiveCall({ interviewId, clipPlaying, busy, onPhrase, 
         else if (message.type === "finalized") c.finalized?.();
         else if (message.type === "idle") {
           stop();
-          setNotice("It was turned off after five quiet minutes.");
+          setNotice("We turned it off after five quiet minutes.");
         }
       });
 

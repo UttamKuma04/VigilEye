@@ -16,12 +16,20 @@ import ProctorSession from "./pages/ProctorSession";
 import Register from "./pages/Register";
 import StudentDashboard from "./pages/StudentDashboard";
 
+// Only logged-out visitors see it, with its own font and artwork.
+const Landing = lazy(() => import("./pages/Landing"));
 // Carries the code editor and whiteboard, which nothing else needs.
 const InterviewRoom = lazy(() => import("./pages/InterviewRoom"));
 
 function Home() {
   const { user } = useAuth();
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) {
+    return (
+      <Suspense fallback={null}>
+        <Landing />
+      </Suspense>
+    );
+  }
   return <Navigate to={user.role === "PROCTOR" ? "/proctor" : "/student"} replace />;
 }
 

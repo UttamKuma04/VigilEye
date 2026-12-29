@@ -1,26 +1,9 @@
-import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  EnterFullScreenIcon,
-  ExclamationTriangleIcon,
-  LockClosedIcon,
-} from "@radix-ui/react-icons";
-import {
-  AlertDialog,
-  Badge,
-  Box,
-  Button,
-  Callout,
-  Card,
-  Container,
-  Flex,
-  Separator,
-  Text,
-} from "@radix-ui/themes";
+import { AlertDialog, Box, Button, Card, Container, Flex, Text } from "@radix-ui/themes";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import CalibrationOverlay, { OverlayShell } from "../components/CalibrationOverlay";
+import CalibrationOverlay, { OverlayShell, OverlayTitle } from "../components/CalibrationOverlay";
 import ExamTimer from "../components/ExamTimer";
+import Face from "../components/Face";
 import LivenessChallengeOverlay from "../components/LivenessChallengeOverlay";
 import { LogoMark } from "../components/Logo";
 import { ErrorPanel, LoadingPanel } from "../components/PageState";
@@ -114,7 +97,7 @@ export default function Exam() {
           {
             check: "no_response",
             message:
-              "We couldn't finish the camera check — the connection may have dropped. You can carry on; your proctor will see that the check didn't complete.",
+              "We couldn’t finish the camera check. Your connection may have dropped. You can carry on, and your proctor will know the check didn’t finish.",
           },
         ],
       });
@@ -135,7 +118,7 @@ export default function Exam() {
         setQualityDismissed(alreadyCalibrated);
         setSession(data);
       })
-      .catch(() => setError("Could not load this exam session."));
+      .catch(() => setError("Refresh the page to try again."));
 
     getAnswers(sessionId).then((list) => {
       const map = {};
@@ -241,7 +224,7 @@ export default function Exam() {
           socket.sendJson({ type: "heartbeat" });
         }, HEARTBEAT_MS);
       } catch {
-        setError("Camera/microphone access was lost. Please reload and allow access.");
+        setError("We lost your camera or microphone. Refresh the page and allow them again.");
       }
     }
 
@@ -297,27 +280,20 @@ export default function Exam() {
     try {
       await saveAnswer(sessionId, questionId, canonical, timeOnQuestionMs);
     } catch {
-      setError("Could not save your answer. Check your connection.");
+      setError("Your last answer wasn’t saved. Check your internet and refresh the page.");
     }
   }
 
-  if (error) {
+  if (error || !session) {
     return (
       <Box className="vg-shell">
         <ExamBar />
         <Container size="2" px="5" py="6">
-          <ErrorPanel title="This exam cannot continue" message={error} />
-        </Container>
-      </Box>
-    );
-  }
-
-  if (!session) {
-    return (
-      <Box className="vg-shell">
-        <ExamBar />
-        <Container size="3" px="5" py="6">
-          <LoadingPanel label="Loading your exam" lines={5} />
+          {error ? (
+            <ErrorPanel title="Your exam has stopped" message={error} />
+          ) : (
+            <LoadingPanel label="Opening your exam" />
+          )}
         </Container>
       </Box>
     );
@@ -357,33 +333,21 @@ export default function Exam() {
       )}
 
       {calibrated && !showLivenessOverlay && fullscreenExited && (
-        <OverlayShell>
-          <Flex direction="column" align="center" gap="3">
-            <Box style={{ color: "var(--red-11)", display: "flex" }}>
-              <ExclamationTriangleIcon width="22" height="22" />
-            </Box>
-            <Text as="div" size="3" weight="bold" align="center">
-              You left fullscreen
-            </Text>
-            <Text size="2" color="gray" align="center" style={{ maxWidth: "34ch" }}>
-              The exam is paused behind this notice until you go back. Your
-              timer is still running, so do this now.
-            </Text>
-            <Button size="3" onClick={returnToFullscreen} mt="1">
-              <EnterFullScreenIcon /> Return to fullscreen
-            </Button>
-          </Flex>
+        <OverlayShell title="You left full screen">
+          <Face mood="lost" />
+          <OverlayTitle>You left full screen</OverlayTitle>
+          <Text as="p">Your questions are hidden until you go back. The clock is still running.</Text>
+          <Button size="3" onClick={returnToFullscreen}>
+            Go back to full screen
+          </Button>
         </OverlayShell>
       )}
 
       <Container size="4" px="5" py="5" flexGrow="1">
         {warning && (
-          <Callout.Root color="red" variant="surface" size="2" mb="4">
-            <Callout.Icon>
-              <ExclamationTriangleIcon />
-            </Callout.Icon>
-            <Callout.Text>{warning.text}</Callout.Text>
-          </Callout.Root>
+          <div className="ex-warning" key={warning.kind} role="alert">
+            {warning.text}
+          </div>
         )}
 
         <Flex gap="5" align="start" wrap="wrap">
@@ -395,151 +359,102 @@ export default function Exam() {
               selected={displayLetterFor(current, answers[current.id])}
               onSelect={(opt) => handleSelect(current.id, opt)}
             />
-
-            <Card size="2" mt="4">
-              <Flex direction="column" gap="4">
-                <QuestionRail
-                  total={questions.length}
-                  index={index}
-                  isAnswered={isAnswered}
-                  onJump={setIndex}
+            <Flex justify="between" gap="3" mt="4">
+              <Button
+                variant="soft"
+                size="3"
+                disabled={index === 0}
+                onClick={() => setIndex((i) => i - 1)}
+              >
+                Previous
+              </Button>
+              {!isLast ? (
+                <Button size="3" onClick={() => setIndex((i) => i + 1)}>
+                  Next question
+                </Button>
+              ) : (
+                <SubmitButton
+                  unanswered={unanswered}
+                  submitting={submitting}
+                  onConfirm={handleSubmit}
                 />
-
-                <Separator size="4" />
-
-                <Flex justify="between" gap="3" wrap="wrap">
-                  <Button
-                    variant="soft"
-                    color="gray"
-                    size="3"
-                    disabled={index === 0}
-                    onClick={() => setIndex((i) => i - 1)}
-                  >
-                    <ArrowLeftIcon /> Previous
-                  </Button>
-
-                  {!isLast ? (
-                    <Button size="3" onClick={() => setIndex((i) => i + 1)}>
-                      Next <ArrowRightIcon />
-                    </Button>
-                  ) : (
-                    <SubmitButton
-                      unanswered={unanswered}
-                      submitting={submitting}
-                      onConfirm={handleSubmit}
-                    />
-                  )}
-                </Flex>
-              </Flex>
-            </Card>
+              )}
+            </Flex>
           </Box>
 
-          <Box style={{ flex: "0 1 15rem", minWidth: "13rem" }}>
+          <Flex direction="column" gap="3" className="ex-side">
+            <WatcherFace look={look} faceVisible={faceVisible} />
+            <div className="vg-video-frame">
+              <video ref={videoRef} autoPlay playsInline muted className="vg-video" />
+            </div>
+            <StatusAlerts
+              camera={deviceStatus.camera}
+              microphone={deviceStatus.microphone}
+              connected={connected}
+            />
             <Card size="2">
-              <Flex direction="column" gap="3">
-                <Flex align="center" justify="between">
-                  <Text size="1" color="gray" weight="medium">
-                    Your camera
-                  </Text>
-                  <Badge color="gray" variant="soft" size="1">
-                    <LockClosedIcon width="10" height="10" />
-                    Monitored
-                  </Badge>
-                </Flex>
-
-                {/* Shows what the detector currently believes about you,
-                    while you can still act on it. */}
-                <WatcherFace look={look} faceVisible={faceVisible} />
-
-                <div className="vg-video-frame" data-reticle="true">
-                  <video
-                    ref={videoRef}
-                    autoPlay
-                    playsInline
-                    muted
-                    className="vg-video"
-                  />
-                </div>
-
-                {/* Silent unless something is actually wrong. The avatar
-                    already reports whether the student is visible, and the
-                    monitoring terms were set out in full at enrolment. */}
-                <StatusAlerts
-                  camera={deviceStatus.camera}
-                  microphone={deviceStatus.microphone}
-                  connected={connected}
-                />
-              </Flex>
+              <QuestionRail
+                total={questions.length}
+                index={index}
+                isAnswered={isAnswered}
+                onJump={setIndex}
+              />
             </Card>
-          </Box>
+          </Flex>
         </Flex>
       </Container>
     </Box>
   );
 }
 
-/**
- * The exam runs in a locked fullscreen environment, so this bar
- * deliberately has no navigation — no home link, no sign out. The only
- * things it carries are identity, what you are sitting, and the clock.
- */
+/** No links on purpose: there is nowhere else to go during an exam. */
 function ExamBar({ title, timer }) {
   return (
-    <Box asChild>
-      <header className="vg-topbar">
-        <Container size="4" px="5">
-          <Flex align="center" justify="between" gap="3" height="60px">
-            <Flex align="center" gap="3" minWidth="0">
-              <LogoMark />
-              {title && (
-                <>
-                  <Separator orientation="vertical" size="1" />
-                  <Text size="2" weight="medium" truncate>
-                    {title}
-                  </Text>
-                </>
-              )}
-            </Flex>
-            {timer}
+    <header className="vg-topbar">
+      <Container size="4" px="5">
+        <Flex align="center" justify="between" gap="3" height="66px">
+          <Flex align="center" gap="3" minWidth="0">
+            <LogoMark size={38} />
+            {title && (
+              <Text size="3" weight="medium" truncate>
+                {title}
+              </Text>
+            )}
           </Flex>
-        </Container>
-      </header>
-    </Box>
+          {timer}
+        </Flex>
+      </Container>
+    </header>
   );
 }
 
-/**
- * Submitting is irreversible and there is no way back into the paper, so
- * it asks — and tells the student exactly how many questions they are
- * about to leave blank. The timer's own auto-submit bypasses this
- * entirely; it calls handleSubmit directly.
- */
+/** Handing in cannot be undone, so it asks. Running out of time does not. */
 function SubmitButton({ unanswered, submitting, onConfirm }) {
   return (
     <AlertDialog.Root>
       <AlertDialog.Trigger>
-        <Button size="3" loading={submitting}>
-          Submit exam
+        <Button size="3" className="ov-go" loading={submitting}>
+          Hand in exam
         </Button>
       </AlertDialog.Trigger>
-      <AlertDialog.Content maxWidth="420px">
-        <AlertDialog.Title>Submit your exam?</AlertDialog.Title>
-        <AlertDialog.Description size="2">
+      <AlertDialog.Content maxWidth="440px">
+        <AlertDialog.Title>Hand in your exam?</AlertDialog.Title>
+        <AlertDialog.Description size="3">
           {unanswered > 0
-            ? `You have ${unanswered} unanswered ${
+            ? `You haven’t answered ${unanswered} ${
                 unanswered === 1 ? "question" : "questions"
-              }. Once you submit you cannot come back to them.`
-            : "Every question is answered. Once you submit you cannot make changes."}
+              }. You can’t come back once you hand it in.`
+            : "You’ve answered everything. You can’t change it once you hand it in."}
         </AlertDialog.Description>
-        <Flex gap="3" mt="4" justify="end">
+        <Flex gap="3" mt="5" justify="end" wrap="wrap-reverse">
           <AlertDialog.Cancel>
-            <Button variant="soft" color="gray">
+            <Button variant="soft" size="3">
               Keep working
             </Button>
           </AlertDialog.Cancel>
           <AlertDialog.Action>
-            <Button onClick={onConfirm}>
-              Submit now
+            <Button size="3" onClick={onConfirm}>
+              Hand it in
             </Button>
           </AlertDialog.Action>
         </Flex>

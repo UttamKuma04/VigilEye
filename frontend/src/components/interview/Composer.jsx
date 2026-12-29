@@ -1,4 +1,3 @@
-import { PaperPlaneIcon } from "@radix-ui/react-icons";
 import { Box, Button, Flex, Text, TextArea } from "@radix-ui/themes";
 import { useEffect, useRef } from "react";
 import MicIcon from "./MicIcon";
@@ -36,22 +35,22 @@ export default function Composer({
           <MicIcon />
         </span>
         <Box flexGrow="1" minWidth="0">
-          <Text as="div" size="2" weight="medium" role={turn.state === "error" ? "alert" : "status"}>
+          <Text as="div" size="3" className="iv-turn-title" role={turn.state === "error" ? "alert" : "status"}>
             {turn.title}
           </Text>
-          <Text as="div" size="1" className="iv-hint" data-interim={Boolean(voice.interim)}>
-            {voice.interim || turn.detail}
+          <Text as="div" className="iv-hint" data-interim={Boolean(voice.interim)}>
+            <span>{voice.interim || turn.detail}</span>
           </Text>
         </Box>
         {turn.retry && (
-          <Button size="1" variant="soft" onClick={voice.start}>
-            Turn on mic
+          <Button variant="soft" onClick={voice.start}>
+            Turn it on
           </Button>
         )}
       </Flex>
       <TextArea
         ref={field}
-        size="2"
+        size="3"
         rows={3}
         resize="vertical"
         value={text}
@@ -60,16 +59,16 @@ export default function Composer({
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && canSend) onSend();
         }}
-        placeholder="Your words appear here. You can also type."
+        placeholder="Your words show up here. You can type too."
         aria-label="Your answer"
         disabled={busy}
       />
       <Flex justify="end" gap="2" mt="3">
-        <Button variant="soft" color="gray" onClick={onSkip} disabled={busy}>
-          Skip
+        <Button size="3" variant="soft" onClick={onSkip} disabled={busy}>
+          Skip this one
         </Button>
-        <Button onClick={onSend} disabled={!canSend || busy} title="Ctrl + Enter">
-          {sendLabel} <PaperPlaneIcon />
+        <Button size="3" onClick={onSend} disabled={!canSend || busy} title="Ctrl + Enter">
+          {sendLabel}
         </Button>
       </Flex>
     </Box>
@@ -77,23 +76,23 @@ export default function Composer({
 }
 
 function describeTurn({ voice, autoSend, busy, started }) {
-  if (busy) return { state: "closed", title: "Microphone off", detail: "Your answer is with the interviewer." };
+  if (busy) return { state: "closed", title: "Answer sent", detail: "Your microphone is off for now." };
   if (voice.speakingId !== null)
     return {
       state: "closed",
-      title: "The interviewer is speaking",
-      detail: "Your microphone turns on when they finish.",
+      title: "OvynAI is talking",
+      detail: "Your microphone comes on when it stops.",
     };
   if (voice.listening)
     return {
       state: "open",
-      title: started ? "Listening" : "Your turn. Speak now.",
+      title: started ? "I’m listening" : "Your turn, go ahead",
       detail: autoSend
-        ? "Your answer is sent a few seconds after you stop talking."
-        : "Talk while you work, then press Send when you are ready.",
+        ? "Pause for a few seconds and your answer is sent."
+        : "Talk while you work. Press send when you’re done.",
     };
   if (voice.status === "connecting")
-    return { state: "closed", title: "Turning on your microphone", detail: "Allow it if your browser asks." };
+    return { state: "closed", title: "Turning on your microphone", detail: "Say yes if your browser asks." };
   if (voice.error) return { state: "error", title: voice.error, detail: "", retry: true };
-  return { state: "closed", title: "Microphone off", detail: voice.notice, retry: true };
+  return { state: "closed", title: "Your microphone is off", detail: voice.notice, retry: true };
 }

@@ -1,5 +1,3 @@
-import { ClockIcon } from "@radix-ui/react-icons";
-import { Badge } from "@radix-ui/themes";
 import { useEffect, useState } from "react";
 
 function format(ms) {
@@ -11,18 +9,10 @@ function format(ms) {
   return `${m}:${s}`;
 }
 
-/**
- * Time pressure shown by strength, not by hue: quiet until five minutes
- * remain, then a soft red, then a solid one inside the last minute. Mono
- * tabular digits keep it from jittering every second.
- */
-function toneFor(ms) {
-  if (ms <= 300_000) return "red";
-  return "gray";
-}
-
-function emphasisFor(ms) {
-  return ms <= 60_000 ? "solid" : "soft";
+/** Quiet until five minutes remain, then orange, then rust in the last minute. */
+function urgency(ms) {
+  if (ms <= 60_000) return "last";
+  return ms <= 300_000 ? "low" : "plenty";
 }
 
 export default function ExamTimer({ endsAt, onExpire }) {
@@ -41,16 +31,13 @@ export default function ExamTimer({ endsAt, onExpire }) {
   }, [endsAt, onExpire]);
 
   return (
-    <Badge
-      size="3"
-      variant={emphasisFor(remaining)}
-      color={toneFor(remaining)}
+    <span
+      className="ex-timer"
+      data-left={urgency(remaining)}
+      role="timer"
       aria-label={`Time remaining ${format(remaining)}`}
     >
-      <ClockIcon />
-      <span className="vg-num" style={{ fontSize: "0.95rem", fontWeight: 600 }}>
-        {format(remaining)}
-      </span>
-    </Badge>
+      {format(remaining)}
+    </span>
   );
 }

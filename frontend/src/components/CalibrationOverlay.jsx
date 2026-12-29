@@ -1,61 +1,44 @@
-import { ExclamationTriangleIcon } from "@radix-ui/react-icons";
-import { Box, Button, Card, Flex, Text, Theme } from "@radix-ui/themes";
+import { Button, Text } from "@radix-ui/themes";
+import Face from "./Face";
 
-/**
- * Overlays run dark even on the light student pages. A blocking moment
- * should feel like the lights going down on everything except the one
- * instruction, and that is hard to achieve on a bright field.
- */
-export function OverlayShell({ children, width = "400px" }) {
+/** A full blue screen with one instruction on it, for when the exam must wait. */
+export function OverlayShell({ title, children, width = "440px" }) {
   return (
-    <Theme
-      appearance="dark"
-      className="vg-overlay"
-      role="dialog"
-      aria-modal="true"
-    >
-      <Card size="4" style={{ width: "100%", maxWidth: width }}>
+    <div className="vg-overlay" role="dialog" aria-modal="true" aria-label={title}>
+      <div className="vg-overlay-card" style={{ maxWidth: width }}>
         {children}
-      </Card>
-    </Theme>
+      </div>
+    </div>
   );
 }
 
+export function OverlayTitle({ children }) {
+  return <h2 className="ov-title">{children}</h2>;
+}
+
 export default function CalibrationOverlay({ error, onRetry }) {
+  if (error) {
+    return (
+      <OverlayShell title="We can't see your face">
+        <Face mood="lost" />
+        <OverlayTitle>We can’t see your face</OverlayTitle>
+        <Text as="p">{error}</Text>
+        <Button size="3" onClick={onRetry}>
+          Try again
+        </Button>
+      </OverlayShell>
+    );
+  }
   return (
-    <OverlayShell>
-      {error ? (
-        <Flex direction="column" align="center" gap="3">
-          <Box style={{ color: "var(--red-11)", display: "flex" }}>
-            <ExclamationTriangleIcon width="22" height="22" />
-          </Box>
-          <Text as="div" size="3" weight="bold" align="center">
-            We could not see your face
-          </Text>
-          <Text size="2" color="gray" align="center">
-            {error}
-          </Text>
-          <Button onClick={onRetry} mt="1">
-            Try calibration again
-          </Button>
-        </Flex>
-      ) : (
-        <Flex direction="column" align="center" gap="2">
-          <Text as="div" size="3" weight="bold" align="center">
-            Calibrating your gaze
-          </Text>
-          <Text size="2" color="gray" align="center" style={{ maxWidth: "34ch" }}>
-            Look at the centre of the dot and hold still. This takes a few
-            seconds and teaches us where your screen is.
-          </Text>
-          <div className="vg-target">
-            <span className="vg-target-ring" />
-            <span className="vg-target-ring" />
-            <span className="vg-target-ring" />
-            <span className="vg-target-core" />
-          </div>
-        </Flex>
-      )}
+    <OverlayShell title="Look at the orange dot">
+      <OverlayTitle>Look at the orange dot</OverlayTitle>
+      <Text as="p">Keep still for a few seconds. This is how we learn where your screen is.</Text>
+      <div className="vg-target">
+        <span className="vg-target-ring" />
+        <span className="vg-target-ring" />
+        <span className="vg-target-ring" />
+        <span className="vg-target-core" />
+      </div>
     </OverlayShell>
   );
 }

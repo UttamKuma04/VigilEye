@@ -1,11 +1,14 @@
-import { ActivityLogIcon, ArrowRightIcon, CheckCircledIcon } from "@radix-ui/react-icons";
-import { Badge, Box, Button, Card, Flex, Separator, Text } from "@radix-ui/themes";
+import { Button, Flex, Text } from "@radix-ui/themes";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { FocusLayout } from "../components/AppShell";
 import { ErrorPanel, LoadingPanel } from "../components/PageState";
-import { statusLabel, statusTone } from "../lib/format";
 import { getResult } from "../services/exams";
+
+const HOW_IT_ENDED = {
+  AUTO_SUBMITTED: "The time ran out, so we handed it in for you. Every answer you picked was saved.",
+  TERMINATED: "Your proctor ended this exam early.",
+};
 
 export default function ExamResult() {
   const { sessionId } = useParams();
@@ -15,98 +18,56 @@ export default function ExamResult() {
   useEffect(() => {
     getResult(sessionId)
       .then(setResult)
-      .catch(() => setError("Could not load the result."));
+      .catch(() => setError("Go back to your exams and try again."));
   }, [sessionId]);
-
-  if (error) {
-    return (
-      <FocusLayout>
-        <Box width="100%">
-          <ErrorPanel title="Result unavailable" message={error} />
-        </Box>
-      </FocusLayout>
-    );
-  }
 
   if (!result) {
     return (
-      <FocusLayout>
-        <Box width="100%">
-          <LoadingPanel label="Loading your result" lines={3} />
-        </Box>
+      <FocusLayout line="One moment." mood="think">
+        {error ? (
+          <ErrorPanel title="We couldn’t load your result" message={error} />
+        ) : (
+          <LoadingPanel label="Loading your result" />
+        )}
       </FocusLayout>
     );
   }
 
-  const pending = result.marks == null;
-
   return (
-    <FocusLayout width="440px">
-      <Card size="4" style={{ width: "100%" }}>
-        <Flex direction="column" gap="4">
-          <Flex direction="column" align="center" gap="2">
-            <Box style={{ color: "var(--jade-11)", display: "flex" }}>
-              <CheckCircledIcon width="28" height="28" />
-            </Box>
-            <Text as="div" size="5" weight="bold" align="center">
-              Exam submitted
-            </Text>
-            <Text size="2" color="gray" align="center">
-              {result.exam.title}
-            </Text>
-          </Flex>
+    <FocusLayout line="That’s it, you’re done." tone="orange">
+      <Flex direction="column" gap="5">
+        <div>
+          <h1 className="ov-title" data-size="l">
+            {result.exam.title}
+          </h1>
+          <Text as="p" style={{ margin: "10px 0 0" }}>
+            {HOW_IT_ENDED[result.status] ?? "Your exam is handed in."}
+          </Text>
+        </div>
 
-          <Separator size="4" />
+        {result.marks == null ? (
+          <Text as="p" className="ov-note" style={{ margin: 0 }}>
+            Your school shares marks separately. You don’t need to do anything else.
+          </Text>
+        ) : (
+          <div>
+            <Text as="div">Your marks</Text>
+            <span className="vg-num" style={{ fontSize: 64, lineHeight: 1.05 }}>
+              {result.marks}
+            </span>
+          </div>
+        )}
 
-          <Flex justify="between" align="center">
-            <Text size="2" color="gray">
-              Status
-            </Text>
-            <Badge color={statusTone(result.status)} variant="soft" size="2">
-              {statusLabel(result.status)}
-            </Badge>
-          </Flex>
-
-          <Flex justify="between" align="center">
-            <Text size="2" color="gray">
-              Score
-            </Text>
-            {pending ? (
-              <Text size="2" color="gray">
-                Awaiting release
-              </Text>
-            ) : (
-              <Text size="6" weight="bold" className="vg-num">
-                {result.marks}
-              </Text>
-            )}
-          </Flex>
-
-          {pending && (
-            <Text size="1" color="gray">
-              Your institution releases marks separately. Nothing further is
-              needed from you.
-            </Text>
-          )}
-
-          <Separator size="4" />
-
-          {/* Surfaced as a real action, not a footnote link. A student has a
-              48-hour window to reply to anything that was flagged, and that
-              only works if they know the report exists. */}
-          <Button asChild variant="soft" size="3">
-            <Link to={`/exam/session/${sessionId}/integrity-report`}>
-              <ActivityLogIcon />
-              See what was flagged
-              <ArrowRightIcon />
-            </Link>
+        {/* A real button: there are only 48 hours to reply to a flag. */}
+        <Flex gap="3" wrap="wrap">
+          <Button asChild size="3">
+            <Link to={`/exam/session/${sessionId}/integrity-report`}>See what was flagged</Link>
           </Button>
-
-          <Button asChild variant="ghost" size="2" color="gray">
-            <Link to="/student">Back to your exams</Link>
+          <Button asChild size="3" variant="soft">
+            <Link to="/student">Your exams</Link>
           </Button>
         </Flex>
-      </Card>
+      </Flex>
     </FocusLayout>
   );
 }

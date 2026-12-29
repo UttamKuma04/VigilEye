@@ -54,7 +54,7 @@ class InterviewView(APIView):
 
 def _moved_on():
     return Response(
-        {"detail": "The interview has moved on since this page last updated."},
+        {"detail": "This interview moved on in another tab. You're up to date now."},
         status=status.HTTP_409_CONFLICT,
     )
 
@@ -146,7 +146,7 @@ class FinishView(InterviewView):
             engine.write_report(interview)
         except LLMUnavailable:
             return Response(
-                {"detail": "Your answers are saved, but the report could not be written just now."},
+                {"detail": "Your answers are saved, but we couldn't write the report just now."},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
         return Response(ReportSerializer(interview).data)
@@ -173,7 +173,7 @@ class VoiceCallView(InterviewView):
             return Response(voice.create_call(interview))
         except voice.VoiceUnavailable:
             return Response(
-                {"detail": "Live voice is unavailable."},
+                {"detail": "Live voice isn't working right now."},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
@@ -195,7 +195,7 @@ class MessageAudioView(InterviewView):
             audio = speech.synthesize(message.text)
         except speech.SpeechUnavailable:
             return Response(
-                {"detail": "The interviewer's voice is unavailable."},
+                {"detail": "The interviewer's voice isn't working right now."},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
         return HttpResponse(audio, content_type="audio/mpeg")

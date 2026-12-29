@@ -6,7 +6,6 @@ import {
   PlayIcon,
 } from "@radix-ui/react-icons";
 import {
-  Badge,
   Box,
   Dialog,
   Flex,
@@ -113,7 +112,7 @@ export default function EvidenceViewer({ frames, label, startedAt, open, onOpenC
   const current = frames[index];
   const url = urls?.[String(current?.id)];
   const loaded = urls !== null;
-  const position = current?.order < 0 ? "Before the flag" : "After the flag";
+  const position = current?.order < 0 ? "Before it was flagged" : "After it was flagged";
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -134,26 +133,31 @@ export default function EvidenceViewer({ frames, label, startedAt, open, onOpenC
           }
         }}
       >
-        <Dialog.Title size="3">{label}</Dialog.Title>
-        <Dialog.Description size="2" color="gray" mb="3">
-          {frames.length} frames captured around {formatClock(startedAt)}. Arrow
-          keys step, space plays.
+        <Dialog.Title>{label}</Dialog.Title>
+        <Dialog.Description size="3" mb="4">
+          {frames.length} pictures from around {formatClock(startedAt)}. Use the arrow keys to step
+          through them, or space to play.
         </Dialog.Description>
 
         <Box
           style={{
             position: "relative",
-            background: "var(--gray-12)",
-            borderRadius: "var(--radius-3)",
+            background: "var(--ink)",
+            color: "#fff",
+            borderRadius: "var(--corner-m)",
             overflow: "hidden",
             aspectRatio: "4 / 3",
+            // Leave room for the controls under it on a short screen.
+            width: "min(100%, calc((100svh - 290px) * 4 / 3))",
+            minWidth: "min(100%, 240px)",
+            marginInline: "auto",
           }}
         >
           {!loaded && (
             <Flex align="center" justify="center" height="100%" gap="2">
               <Spinner />
-              <Text size="2" style={{ color: "var(--gray-1)" }}>
-                Loading {frames.length} frames
+              <Text>
+                Loading {frames.length} pictures
               </Text>
             </Flex>
           )}
@@ -161,18 +165,16 @@ export default function EvidenceViewer({ frames, label, startedAt, open, onOpenC
           {loaded && url && (
             <img
               src={url}
-              alt={`Evidence frame ${index + 1} of ${frames.length}`}
+              alt={`Picture ${index + 1} of ${frames.length}`}
               style={{ width: "100%", height: "100%", objectFit: "contain" }}
             />
           )}
 
           {loaded && !url && (
             <Flex align="center" justify="center" direction="column" gap="2" height="100%">
-              <Box style={{ color: "var(--gray-8)" }}>
-                <ImageIcon width="22" height="22" />
-              </Box>
-              <Text size="2" style={{ color: "var(--gray-8)" }}>
-                This frame is no longer available
+              <ImageIcon width="22" height="22" />
+              <Text>
+                This picture has been deleted
               </Text>
             </Flex>
           )}
@@ -182,14 +184,13 @@ export default function EvidenceViewer({ frames, label, startedAt, open, onOpenC
               position: "absolute",
               left: 12,
               bottom: 12,
-              padding: "2px 8px",
-              borderRadius: "var(--radius-2)",
-              background: "color-mix(in oklab, var(--gray-1) 72%, transparent)",
-              backdropFilter: "blur(6px)",
+              padding: "4px 12px",
+              borderRadius: "var(--corner-s)",
+              background: "var(--ink)",
             }}
           >
-            <Text size="1" className="vg-tnum">
-              {position} · {index + 1}/{frames.length}
+            <Text className="vg-tnum">
+              {position}, {index + 1} of {frames.length}
             </Text>
           </Box>
         </Box>
@@ -197,13 +198,12 @@ export default function EvidenceViewer({ frames, label, startedAt, open, onOpenC
         <Flex align="center" gap="3" mt="3">
           <IconButton
             variant="soft"
-            color="gray"
             onClick={() => {
               setPlaying(false);
               step(-1);
             }}
             disabled={index === 0}
-            aria-label="Previous frame"
+            aria-label="Previous picture"
           >
             <ChevronLeftIcon />
           </IconButton>
@@ -218,13 +218,12 @@ export default function EvidenceViewer({ frames, label, startedAt, open, onOpenC
 
           <IconButton
             variant="soft"
-            color="gray"
             onClick={() => {
               setPlaying(false);
               step(1);
             }}
             disabled={index === frames.length - 1}
-            aria-label="Next frame"
+            aria-label="Next picture"
           >
             <ChevronRightIcon />
           </IconButton>
@@ -240,36 +239,17 @@ export default function EvidenceViewer({ frames, label, startedAt, open, onOpenC
                   setPlaying(false);
                   setIndex(i);
                 }}
-                aria-label={`Frame ${i + 1}, ${f.order < 0 ? "before" : "after"} the flag`}
+                aria-label={`Picture ${i + 1}, ${f.order < 0 ? "before" : "after"} it was flagged`}
                 aria-current={i === index ? "true" : undefined}
-                style={{
-                  flex: 1,
-                  height: i === index ? 14 : 8,
-                  minWidth: 4,
-                  padding: 0,
-                  border: "none",
-                  cursor: "pointer",
-                  borderRadius: 2,
-                  transition: "height 120ms ease",
-                  background:
-                    i === index
-                      ? "var(--accent-9)"
-                      : f.order < 0
-                      ? "var(--gray-a5)"
-                      : "var(--gray-a10)",
-                }}
+                className="vg-scrub"
+                data-after={f.order >= 0}
               />
             ))}
           </Flex>
-
-          <Badge color="gray" variant="soft" size="1">
-            <span className="vg-tnum">{index + 1}</span>/
-            <span className="vg-tnum">{frames.length}</span>
-          </Badge>
         </Flex>
 
         <VisuallyHidden aria-live="polite">
-          {position}, frame {index + 1} of {frames.length}
+          {position}, picture {index + 1} of {frames.length}
         </VisuallyHidden>
       </Dialog.Content>
     </Dialog.Root>

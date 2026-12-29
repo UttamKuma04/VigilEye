@@ -1,15 +1,4 @@
-import { CheckCircledIcon, InfoCircledIcon } from "@radix-ui/react-icons";
-import {
-  Badge,
-  Box,
-  Callout,
-  Card,
-  Flex,
-  Grid,
-  Table,
-  Text,
-  Tooltip,
-} from "@radix-ui/themes";
+import { Callout, Card, Table, Text } from "@radix-ui/themes";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import AppShell, { BackLink, PageHeading } from "../components/AppShell";
@@ -24,112 +13,74 @@ export default function ProctorExamAnalytics() {
   useEffect(() => {
     getExamAnalytics(examId)
       .then(setData)
-      .catch(() => setError("Could not load analytics for this exam."));
+      .catch(() => setError("Refresh the page to try again."));
   }, [examId]);
-
-  if (error) {
-    return (
-      <AppShell eyebrow="Answer analytics" size="4">
-        <ErrorPanel title="Analytics unavailable" message={error} />
-      </AppShell>
-    );
-  }
 
   if (!data) {
     return (
-      <AppShell eyebrow="Answer analytics" size="4">
-        <LoadingPanel label="Loading analytics" lines={4} />
+      <AppShell size="4">
+        <BackLink to="/proctor">All students</BackLink>
+        {error ? (
+          <ErrorPanel title="We couldn’t compare the answers" message={error} />
+        ) : (
+          <LoadingPanel label="Comparing answers" />
+        )}
       </AppShell>
     );
   }
 
-  const flagged = Object.entries(data.flagged_students);
+  const quick = Object.entries(data.flagged_students);
+  const pairs = data.suspicious_pairs;
 
   return (
-    <AppShell eyebrow="Answer analytics" size="4">
-      <BackLink to="/proctor">Back to all sessions</BackLink>
-
+    <AppShell size="4">
+      <BackLink to="/proctor">All students</BackLink>
       <PageHeading
-        title="Answer-behaviour analytics"
-        description="Statistical patterns across everyone who sat this paper. These are leads to look into, not findings — a pair of students can match by coincidence, and a fast correct answer can just mean somebody revised."
+        title="Compare answers"
+        description="Patterns across everyone who took this exam. They tell you where to look, not what happened. Two students can match by chance, and a quick right answer may just mean someone studied."
       />
 
-      {/* The backend's own caveat, kept prominent rather than set in small
-          italics at the bottom where it was before. */}
+      <dl className="pr-panel pr-counts" style={{ marginBottom: 40 }}>
+        <Count label="Students" value={data.student_count} />
+        <Count label="Questions" value={data.question_count} />
+        <Count label="Matching pairs" value={pairs.length} alert />
+        <Count label="Quick on hard questions" value={quick.length} alert />
+      </dl>
+
       {data.note && (
-        <Callout.Root color="gray" variant="surface" size="1" mb="4">
-          <Callout.Icon>
-            <InfoCircledIcon />
-          </Callout.Icon>
-          <Callout.Text size="1">{data.note}</Callout.Text>
+        <Callout.Root size="2" mb="6">
+          <Callout.Text>{data.note}</Callout.Text>
         </Callout.Root>
       )}
 
-      <Grid columns={{ initial: "2", sm: "4" }} gap="3" mb="5">
-        <Stat label="Students" value={data.student_count} />
-        <Stat label="Questions" value={data.question_count} />
-        <Stat
-          label="Suspicious pairs"
-          value={data.suspicious_pairs.length}
-          tone={data.suspicious_pairs.length > 0 ? "red" : undefined}
-        />
-        <Stat
-          label="Flagged students"
-          value={flagged.length}
-          tone={flagged.length > 0 ? "red" : undefined}
-        />
-      </Grid>
-
       <Section
-        title="Pairs with identical wrong answers"
-        hint="Two students getting the same questions wrong the same way. The z-score says how unusual that overlap is for this cohort — higher is more unusual."
+        title="Same wrong answers"
+        hint="Two students who got the same questions wrong in the same way. The higher the last number, the less likely it is to be chance. Above 3 is rare."
       >
-        {data.suspicious_pairs.length === 0 ? (
-          <EmptyPanel
-            icon={<CheckCircledIcon width="20" height="20" />}
-            title="No statistical outliers"
-            message="No pair of students matched each other's wrong answers more closely than chance would explain."
-          />
+        {pairs.length === 0 ? (
+          <EmptyPanel title="No matches" message="Nobody’s wrong answers matched more than chance would explain." />
         ) : (
-          <Table.Root variant="surface" size="1">
+          <Table.Root className="vg-console">
             <Table.Header>
               <Table.Row>
-                <Table.ColumnHeaderCell>Student A</Table.ColumnHeaderCell>
-                <Table.ColumnHeaderCell>Student B</Table.ColumnHeaderCell>
-                <Table.ColumnHeaderCell align="right">
-                  Identical wrong answers
-                </Table.ColumnHeaderCell>
-                <Table.ColumnHeaderCell align="right">Z-score</Table.ColumnHeaderCell>
+                <Table.ColumnHeaderCell>Student</Table.ColumnHeaderCell>
+                <Table.ColumnHeaderCell>Matches with</Table.ColumnHeaderCell>
+                <Table.ColumnHeaderCell align="right">Same wrong answers</Table.ColumnHeaderCell>
+                <Table.ColumnHeaderCell align="right">How unusual (z-score)</Table.ColumnHeaderCell>
               </Table.Row>
             </Table.Header>
             <Table.Body>
-              {data.suspicious_pairs.map((p, i) => (
-                <Table.Row key={`${p.student_a}-${p.student_b}-${i}`}>
-                  <Table.Cell>
-                    <Text size="2" weight="medium">
-                      {p.student_a}
-                    </Text>
-                  </Table.Cell>
-                  <Table.Cell>
-                    <Text size="2" weight="medium">
-                      {p.student_b}
-                    </Text>
+              {pairs.map((p, i) => (
+                <Table.Row key={`${p.student_a}-${p.student_b}-${i}`} data-risk={p.z_score >= 3 ? "HIGH" : undefined}>
+                  <Table.Cell>{p.student_a}</Table.Cell>
+                  <Table.Cell>{p.student_b}</Table.Cell>
+                  <Table.Cell align="right" className="vg-tnum">
+                    {p.identical_wrong_answers}
                   </Table.Cell>
                   <Table.Cell align="right">
-                    <Text size="2" className="vg-num">
-                      {p.identical_wrong_answers}
+                    <Text size="4" className="vg-num">
+                      {p.z_score}
                     </Text>
-                  </Table.Cell>
-                  <Table.Cell align="right">
-                    <Tooltip content="Standard deviations above the cohort mean">
-                      <Badge
-                        color={p.z_score >= 3 ? "red" : "gray"}
-                        variant="soft"
-                        size="1"
-                      >
-                        <span className="vg-num">{p.z_score}</span>
-                      </Badge>
-                    </Tooltip>
                   </Table.Cell>
                 </Table.Row>
               ))}
@@ -138,55 +89,27 @@ export default function ProctorExamAnalytics() {
         )}
       </Section>
 
-      <Section
-        title="Hard questions"
-        hint="At least half the cohort got these wrong. A fast correct answer on one of them is what the next section looks for."
-      >
+      <Section title="Hard questions" hint="At least half the students got these wrong.">
         <Card size="3">
-          {data.hard_questions.length === 0 ? (
-            <Text size="2" color="gray">
-              No question tripped up half the cohort.
-            </Text>
-          ) : (
-            <Flex gap="2" wrap="wrap">
-              {data.hard_questions.map((q) => (
-                <Badge key={q} color="gray" variant="soft" size="2">
-                  <span className="vg-num">Q{q}</span>
-                </Badge>
-              ))}
-            </Flex>
-          )}
+          {data.hard_questions.length === 0
+            ? "No question caught out half the students."
+            : data.hard_questions.map((q) => `Question ${q}`).join(", ")}
         </Card>
       </Section>
 
-      <Section
-        title="Fast correct answers on hard questions"
-        hint="Answered correctly and unusually quickly on questions most of the cohort got wrong."
-      >
-        {flagged.length === 0 ? (
-          <EmptyPanel
-            icon={<CheckCircledIcon width="20" height="20" />}
-            title="Nobody flagged"
-            message="No student answered a hard question both correctly and unusually fast."
-          />
+      <Section title="Quick and right on hard questions" hint="Right answers that came unusually fast.">
+        {quick.length === 0 ? (
+          <EmptyPanel title="Nobody" message="No one answered a hard question both correctly and unusually fast." />
         ) : (
           <Card size="3">
-            <Flex direction="column" gap="3">
-              {flagged.map(([student, questions]) => (
-                <Flex key={student} align="center" justify="between" gap="3" wrap="wrap">
-                  <Text size="2" weight="medium">
-                    Student {student}
-                  </Text>
-                  <Flex gap="1" wrap="wrap">
-                    {questions.map((q) => (
-                      <Badge key={q} color="gray" variant="soft" size="1">
-                        <span className="vg-num">Q{q}</span>
-                      </Badge>
-                    ))}
-                  </Flex>
-                </Flex>
+            <ul className="ov-facts">
+              {quick.map(([student, questions]) => (
+                <li key={student}>
+                  <strong>Student {student}</strong>
+                  {questions.map((q) => `Question ${q}`).join(", ")}
+                </li>
               ))}
-            </Flex>
+            </ul>
           </Card>
         )}
       </Section>
@@ -196,29 +119,21 @@ export default function ProctorExamAnalytics() {
 
 function Section({ title, hint, children }) {
   return (
-    <Box mb="5">
-      <Text as="div" size="3" weight="bold" mb="1">
-        {title}
+    <section style={{ marginBottom: 44 }}>
+      <h2 className="ov-title">{title}</h2>
+      <Text as="p" style={{ margin: "6px 0 16px", maxWidth: "68ch" }}>
+        {hint}
       </Text>
-      {hint && (
-        <Text as="p" size="2" color="gray" style={{ margin: "0 0 12px", maxWidth: "72ch" }}>
-          {hint}
-        </Text>
-      )}
       {children}
-    </Box>
+    </section>
   );
 }
 
-function Stat({ label, value, tone }) {
+function Count({ label, value, alert = false }) {
   return (
-    <Card size="2">
-      <Text as="div" size="1" color="gray" mb="1">
-        {label}
-      </Text>
-      <Text as="div" size="6" weight="bold" className="vg-num" color={tone}>
-        {value}
-      </Text>
-    </Card>
+    <div data-zero={!value} data-alert={alert}>
+      <dt>{label}</dt>
+      <dd>{value}</dd>
+    </div>
   );
 }

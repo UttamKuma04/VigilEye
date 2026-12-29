@@ -1,165 +1,260 @@
-/* ------------------------------------------------------------------
-   OvynAI design layer — sits on top of @radix-ui/themes.
-
-   Radix owns the colour scales, spacing ramp and components. This file
-   owns three things Radix has no opinion about:
-
-     1. typography (Inter for prose, JetBrains Mono for anything a
-        proctor reads as a number)
-     2. the two page "grounds" — a quiet wash for single-focus pages,
-        a flat panel for working pages
-     3. the bespoke monitoring surfaces: camera frames, blocking
-        overlays, the gaze target and the risk meter
-
-   Nothing here hard-codes a colour. Every value resolves through a
-   Radix step, so light and dark both come out correct.
-   ------------------------------------------------------------------ */
-
+/*
+ * OvynAI's design system, on top of @radix-ui/themes.
+ *
+ * Everything comes from the logo: its blue and orange laid flat, corners that
+ * do not quite match, and its face. No gradients, blur or drop shadows: colour
+ * blocks do the separating. palette.css feeds the colours to Radix;
+ * character.css holds the face; this file is type, shape and shared pieces.
+ */
 .radix-themes {
+  --blue: #244bb8;
+  --blue-deep: #1b3a94;
+  --ink: #14234f;
+  --orange: #f49a52;
+  --rust: #c9400c;
+  --pale: #e4ebfb;
+  --page: #eef3fd;
+  --line: #9db4ee;
+  --settle: cubic-bezier(0.2, 0.8, 0.3, 1);
+
+  --display: "Gabarito Variable", "Inter Variable", sans-serif;
   --default-font-family: "Inter Variable", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
-  --heading-font-family: var(--default-font-family);
+  --heading-font-family: var(--display);
   --strong-font-family: var(--default-font-family);
   --em-font-family: var(--default-font-family);
   --quote-font-family: var(--default-font-family);
   --code-font-family: "JetBrains Mono Variable", ui-monospace, "Cascadia Code", monospace;
 
-  /* Inter runs optically large, so the stock tracking leaves display
-     sizes looking scaled up rather than typeset. Tighten the top of
-     the ramp only; body sizes are already right. */
-  --letter-spacing-6: -0.014em;
-  --letter-spacing-7: -0.019em;
-  --letter-spacing-8: -0.024em;
-  --letter-spacing-9: -0.03em;
+  --corner-s: 10px 12px 9px 13px;
+  --corner-m: 14px 17px 13px 18px;
+  --corner-l: 24px 20px 26px 19px;
+
+  --color-background: var(--page);
+  color: var(--ink);
 }
+
+*,
+*::before,
+*::after { box-sizing: border-box; }
 
 body {
   margin: 0;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  font-feature-settings: "liga" 1, "calt" 1, "cv05" 1;
 }
 
-/* Scores, timers, counts and IDs are read by comparison, so they get
-   mono digits of a fixed width — numbers must not reflow as they tick. */
-.vg-num {
-  font-family: var(--code-font-family);
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: "tnum" 1;
+#root > .radix-themes { min-height: 100svh; }
+
+/* Type ------------------------------------------------------------- */
+
+.ov-title,
+.rt-BaseDialogContent .rt-Heading {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.ov-title { font-size: 25px; }
+.rt-BaseDialogContent .rt-Heading { margin-bottom: 8px; }
+.ov-title[data-size="s"] { font-size: 21px; }
+.ov-title[data-size="l"] { font-size: clamp(30px, 3.6vw, 40px); line-height: 1.05; }
+
+/* Numbers that are compared or that tick keep a fixed digit width. */
+.vg-num,
+.vg-tnum { font-variant-numeric: tabular-nums; }
+.vg-num { font-family: var(--display); font-weight: 600; }
+
+/* Shapes ----------------------------------------------------------- */
+
+/* Cards are plain white shapes on the pale page. */
+.rt-Card { border-radius: var(--corner-l); }
+.rt-Card.rt-r-size-1,
+.rt-Card.rt-r-size-2 { border-radius: var(--corner-m); }
+@media (max-width: 520px) {
+  .rt-Card:is(.rt-r-size-3, .rt-r-size-4, .rt-r-size-5) { --card-padding: 22px; }
+  .rt-SegmentedControlItemLabel { padding-inline: 13px; }
+}
+.rt-Card::before,
+.rt-Card::after { border-radius: inherit; inset: 0; }
+.rt-Card::after { box-shadow: none !important; }
+
+.rt-Button {
+  font-family: var(--display);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.rt-Button.rt-r-size-1,
+.rt-IconButton.rt-r-size-1 { border-radius: var(--corner-s); }
+.rt-Button.rt-r-size-2,
+.rt-IconButton.rt-r-size-2 { border-radius: 12px 14px 11px 15px; }
+.rt-Button.rt-r-size-3 { border-radius: 15px 18px 14px 19px; font-size: 18px; }
+.rt-Button:not(.rt-variant-ghost):active:not([data-disabled]) { translate: 0 1px; }
+
+/* The one thing to do next. Orange is kept for this. */
+.rt-Button.ov-go:not([data-disabled]) { background: var(--orange); color: var(--ink); }
+.rt-Button.ov-go:not([data-disabled]):hover { background: #f7ab6d; }
+
+.rt-TextFieldRoot,
+.rt-TextAreaRoot,
+.rt-SelectTrigger { border-radius: var(--corner-s) !important; }
+.rt-TextFieldRoot.rt-r-size-3 { border-radius: var(--corner-m) !important; }
+
+.rt-BaseDialogContent {
+  border-radius: var(--corner-l);
+  box-shadow: none;
+  animation: ov-rise 0.28s var(--settle);
+}
+.rt-BaseDialogOverlay::before { background: rgb(20 35 79 / 0.72); }
+
+.rt-CalloutRoot { border-radius: var(--corner-m); box-shadow: none !important; }
+.rt-Badge { border-radius: 8px 9px 7px 10px; }
+.rt-CalloutRoot[data-accent-color="red"] { background: var(--red-4); color: var(--ink); }
+
+.rt-SegmentedControlRoot { border-radius: 12px 14px 11px 15px; background: var(--pale); }
+.rt-SegmentedControlIndicator::before { inset: 3px; border-radius: 10px 12px 9px 13px; background: var(--blue); box-shadow: none; }
+.rt-SegmentedControlItem[data-state="on"] { color: #fff; }
+.rt-SegmentedControlItemSeparator { display: none; }
+.rt-SegmentedControlItem:focus-visible .rt-SegmentedControlItemLabel { outline: 3px solid var(--orange); }
+
+.radix-themes a:not([class]) { color: var(--accent-11); text-underline-offset: 3px; }
+.radix-themes a.ov-link { color: var(--accent-11); font-weight: 550; text-underline-offset: 4px; }
+
+@keyframes ov-rise {
+  from { opacity: 0; translate: 0 10px; }
+}
+@keyframes ov-pop {
+  from { opacity: 0; scale: 0.88; }
 }
 
-.vg-tnum {
-  font-variant-numeric: tabular-nums;
-}
+/* Page frame ------------------------------------------------------- */
 
-/* The Theme element is the app's ground plane, so it has to reach the
-   bottom of the viewport. `color-scheme` (set in AppTheme) covers the
-   overscroll area natively, so no hard-coded html background is needed. */
-#root > .radix-themes {
-  min-height: 100svh;
-}
+.vg-shell { min-height: 100svh; display: flex; flex-direction: column; }
 
-/* Page grounds ----------------------------------------------------- */
-
-.vg-shell {
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-}
-
-/* Login, register, results — one thing to do, so the card needs
-   something to sit on. Two wide off-axis washes at accent-2/3 read as
-   depth at any zoom without becoming a gradient feature. */
-.vg-shell[data-ground="focus"] {
-  background:
-    radial-gradient(58rem 40rem at 10% -12%, var(--accent-3), transparent 62%),
-    radial-gradient(48rem 34rem at 94% 110%, var(--accent-2), transparent 64%),
-    var(--color-background);
-}
-
-.vg-topbar {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  border-bottom: 1px solid var(--gray-a4);
-  background: color-mix(in oklab, var(--color-background) 82%, transparent);
-  backdrop-filter: blur(12px) saturate(140%);
-}
+.vg-topbar { position: sticky; top: 0; z-index: 20; background: #fff; }
 
 .vg-navlink {
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-2);
-  color: var(--gray-11);
-  font-size: var(--font-size-2);
-  font-weight: 500;
+  padding: 6px 2px;
+  margin-inline: 10px;
+  border-bottom: 3px solid transparent;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 550;
   text-decoration: none;
 }
+.vg-navlink:hover { border-color: var(--pale); }
+.vg-navlink.active { border-color: var(--orange); }
+.vg-navlink:focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; border-radius: 4px; }
 
-.vg-navlink:hover { background: var(--gray-a3) }
-.vg-navlink.active { color: var(--accent-11) }
-
-.vg-navlink:focus-visible {
-  outline: 2px solid var(--focus-8);
-  outline-offset: 1px;
+@media (max-width: 520px) {
+  .vg-topbar img { width: auto; height: 31px; }
+  .vg-topbar-title { display: none; }
+  .vg-navlink { margin-inline: 6px; }
 }
+
+.ov-back {
+  display: inline-block;
+  margin-bottom: 14px;
+  color: inherit;
+  font-weight: 550;
+  text-decoration: none;
+}
+.ov-back:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+/* The coloured opening of a page. */
+.ov-hero { position: relative; padding-top: 34px; background: var(--blue); color: #fff; }
+.ov-hero[data-tone="orange"] { background: var(--orange); color: var(--ink); }
+.ov-hero .edge { height: 26px; margin-top: 8px; fill: var(--page); }
+.ov-hero-row { display: flex; align-items: center; justify-content: space-between; gap: 32px; min-height: 150px; }
+.ov-hero h1 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(36px, 5vw, 58px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.ov-hero-copy { padding: 6px 0 22px; }
+.ov-hero-copy > p { margin: 14px 0 0; max-width: 34em; font-size: 18px; line-height: 1.5; text-wrap: pretty; }
+.ov-hero-copy .rt-Button { margin-top: 20px; }
+.ov-hero-face { flex: none; width: 210px; margin: -14px -14px -2px 0; }
+@media (max-width: 640px) {
+  .ov-hero { padding-top: 26px; }
+  .ov-hero-row { gap: 8px; min-height: 0; }
+  .ov-hero-face { width: 118px; margin-right: -22px; align-self: flex-start; }
+  .ov-hero-copy > p { font-size: 17px; }
+}
+
+/* Sign in, sign up, results: the face on one side, one job on the other. */
+.ov-split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); min-height: 100svh; background: #fff; }
+.ov-split-art {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 100svh;
+  padding: 40px clamp(28px, 5vw, 80px);
+  background: var(--blue);
+  color: #fff;
+}
+.ov-split-art[data-tone="orange"] { background: var(--orange); color: var(--ink); }
+.ov-split-art p {
+  margin: 28px 0 0;
+  font-family: var(--display);
+  font-size: clamp(34px, 4.2vw, 58px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.ov-split-art .face { width: min(100%, 400px); }
+.ov-split-main { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 32px; padding: 40px 24px; }
+.ov-split-main > * { min-width: 0; width: 100%; max-width: 420px; }
+.ov-split-main > a { display: flex; }
+.ov-split-main form { animation: ov-rise 0.4s var(--settle); }
+@media (max-width: 820px) {
+  .ov-split { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .ov-split-art { position: static; flex-direction: row-reverse; justify-content: space-between; align-items: center; gap: 12px; height: auto; padding: 16px 24px; }
+  .ov-split-art .face { width: 120px; margin-right: -18px; flex: none; }
+  .ov-split-art p { margin: 0; font-size: 28px; }
+  .ov-split-main { justify-content: flex-start; padding: 28px 24px 40px; }
+}
+
+/* The practice invitation on the student's home page. */
+.db-practice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 32px; padding: 30px 32px; border-radius: 30px 25px 32px 23px; background: var(--orange); }
+.db-practice > div { flex: 1 1 20rem; }
+.db-practice p { margin: 8px 0 0; max-width: 48ch; }
+
+/* A list of facts with a mark in front of each. */
+.ov-facts { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.ov-facts li { padding-top: 14px; border-top: 2px solid var(--pale); }
+.ov-facts strong { display: block; font-family: var(--display); font-size: 19px; font-weight: 600; }
+.ov-list { display: grid; gap: 10px; margin: 0; padding-left: 1.2em; }
+.ov-list li::marker { color: var(--orange); }
+
+/* A quoted note from a person. */
+.ov-note { padding: 12px 16px; border-radius: 16px 18px 17px 4px; background: var(--pale); }
+
+/* Loading, empty and error ---------------------------------------- */
+
+.ov-state { display: flex; align-items: center; gap: 20px; padding: 26px 28px; border-radius: var(--corner-l); background: #fff; }
+.ov-state .face { width: 112px; flex: none; margin: -6px -8px -6px 0; }
+.ov-state .face-skin { fill: var(--pale); }
+/* Most loads finish before anyone needs telling. */
+.ov-state[data-kind="loading"] { animation: ov-show 0.25s ease-out 0.35s both; }
+@keyframes ov-show { from { opacity: 0; } }
 
 /* Camera surfaces -------------------------------------------------- */
 
-.vg-video-frame {
-  position: relative;
-  overflow: hidden;
-  border-radius: var(--radius-3);
-  background: var(--gray-12);
-  box-shadow: inset 0 0 0 1px var(--gray-a6);
-}
-
-.vg-video {
-  display: block;
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
-  /* This feed is the one place a student sees themselves. An
-     unmirrored self-view reads as watching a stranger, so flip it —
-     the frames sent upstream are untouched. */
-  transform: scaleX(-1);
-}
-
-/* Proctor-side frames are shown exactly as the camera captured them.
-   Mirroring is a courtesy for self-view only; flipping evidence would
-   mislead anyone comparing a frame against the real room. */
-.vg-frame-raw {
-  display: block;
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
-}
-
-/* Fine corner brackets, the way a viewfinder frames a subject. Signals
-   "this is being watched" far more calmly than a red recording dot. */
-.vg-video-frame[data-reticle="true"]::before,
-.vg-video-frame[data-reticle="true"]::after {
-  content: "";
-  position: absolute;
-  width: 1.25rem;
-  height: 1.25rem;
-  pointer-events: none;
-  opacity: 0.5;
-}
-
-.vg-video-frame[data-reticle="true"]::before {
-  top: 0.5rem;
-  left: 0.5rem;
-  border-top: 2px solid var(--accent-9);
-  border-left: 2px solid var(--accent-9);
-  border-top-left-radius: var(--radius-2);
-}
-
-.vg-video-frame[data-reticle="true"]::after {
-  right: 0.5rem;
-  bottom: 0.5rem;
-  border-right: 2px solid var(--accent-9);
-  border-bottom: 2px solid var(--accent-9);
-  border-bottom-right-radius: var(--radius-2);
-}
+.vg-video-frame { position: relative; overflow: hidden; border-radius: var(--corner-m); background: var(--ink); }
+.vg-video,
+.vg-frame-raw { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+/* Only a self-view is mirrored. Frames sent to the server, and what a proctor
+   sees, are exactly as the camera took them. */
+.vg-video { transform: scaleX(-1); }
 
 /* Blocking overlays ------------------------------------------------ */
 
@@ -169,381 +264,182 @@ body {
   z-index: 60;
   display: grid;
   place-items: center;
+  overflow-y: auto;
   padding: var(--space-5);
-  background: color-mix(in oklab, var(--gray-1) 86%, transparent);
-  backdrop-filter: blur(14px);
-  animation: vg-fade-in 200ms ease-out;
+  background: var(--blue);
+  animation: ov-show 0.2s ease-out;
 }
-
-@keyframes vg-fade-in {
-  from { opacity: 0 }
-  to   { opacity: 1 }
-}
-
-/* Gaze calibration target ------------------------------------------ */
-
-.vg-target {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 5rem;
-  height: 5rem;
-  margin-inline: auto;
-}
-
-.vg-target-core {
-  width: 0.875rem;
-  height: 0.875rem;
-  border-radius: 50%;
-  background: var(--accent-9);
-  box-shadow: 0 0 20px var(--accent-a9);
-}
-
-/* Rings collapse inward rather than pulsing outward: the eye follows a
-   converging target, which is exactly what calibration needs. */
-.vg-target-ring {
-  position: absolute;
-  inset: 0;
-  border: 2px solid var(--accent-a8);
-  border-radius: 50%;
-  animation: vg-target-converge 2.1s cubic-bezier(0.33, 0.1, 0.25, 1) infinite;
-}
-
-.vg-target-ring:nth-of-type(2) { animation-delay: 0.7s }
-.vg-target-ring:nth-of-type(3) { animation-delay: 1.4s }
-
-@keyframes vg-target-converge {
-  from { transform: scale(1);    opacity: 0 }
-  30%  {                         opacity: 1 }
-  to   { transform: scale(0.22); opacity: 0 }
-}
-
-/* Risk meter ------------------------------------------------------- */
-
-/* Ten rising ticks. A proctor scanning a column of these picks out the
-   outlier by silhouette before reading a single digit. */
-.vg-meter {
-  display: flex;
-  align-items: flex-end;
-  gap: 2px;
-  height: 1.25rem;
-}
-
-.vg-meter-tick {
-  width: 3px;
-  border-radius: 1px;
-  background: var(--gray-a4);
-  transition: background-color 300ms ease;
-}
-
-.vg-meter-tick[data-on="true"] {
-  background: var(--tick-color, var(--accent-9));
-}
-
-/* Live connection dot ---------------------------------------------- */
-
-.vg-pulse {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 50%;
-  background: currentColor;
-  flex: none;
-}
-
-.vg-pulse[data-live="true"]::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: currentColor;
-  animation: vg-halo 1.8s ease-out infinite;
-}
-
-@keyframes vg-halo {
-  from { transform: scale(1);   opacity: 0.55 }
-  to   { transform: scale(3.2); opacity: 0 }
-}
-
-/* Console tables ----------------------------------------------------- */
-
-/* Monitoring tools are read by scanning, not by reading. Column headers
-   become quiet labels rather than content: small, tracked out, uppercase,
-   so the eye skips them and lands on the data. */
-.vg-console th {
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
-  font-size: 10px !important;
-  font-weight: 600;
-  color: var(--gray-10);
-  /* A tinted header band gives the table a top edge to sit under, which is
-     what separates a table from a list of floating text. */
-  background: var(--gray-2);
-}
-
-/* Hairline separators rather than full-strength borders: enough to track a
-   row across six columns, not enough to draw attention on their own. */
-.vg-console td {
-  border-bottom: 1px solid var(--gray-a3);
-}
-
-.vg-console tbody tr:last-child td {
-  border-bottom: none;
-}
-
-/* No sticky header here. Radix sets overflow:hidden on both .rt-TableRoot
-   and .rt-TableRootTable, which makes the table container — not the
-   viewport — the scrollport for a sticky descendant. A `top` offset is then
-   measured from the table's own top and pushes the header *down* over the
-   first rows, and since that container never scrolls, the header could not
-   have stuck to anything anyway. */
-
-/* The only decoration in the table, and it is load-bearing: a red edge on
-   the rows that need a decision. Everything else stays monochrome so this
-   is the one thing that catches the eye. */
-.vg-console tr[data-risk="HIGH"] td:first-child {
-  box-shadow: inset 2px 0 0 var(--red-9);
-}
-
-.vg-console tr[data-risk="MEDIUM"] td:first-child {
-  box-shadow: inset 2px 0 0 var(--red-8);
-}
-
-/* Summary strip ------------------------------------------------------ */
-
-/* A count that is zero is good news and should recede; the grid of equal
-   cards gave "0 high risk" exactly as much weight as "4 high risk". */
-.vg-stat-value[data-zero="true"] {
-  color: var(--gray-8);
-}
-
-/* Clickable table rows --------------------------------------------- */
-
-.vg-row-link {
-  cursor: pointer;
-  transition: background-color 120ms ease;
-}
-
-.vg-row-link:hover {
-  background: var(--gray-a2);
-}
-
-.vg-row-link:focus-visible {
-  outline: 2px solid var(--focus-8);
-  outline-offset: -2px;
-}
-
-/* Evidence flip-book ----------------------------------------------- */
-
-.vg-evidence {
-  position: relative;
-  width: 5.5rem;
-  border-radius: var(--radius-2);
-  overflow: hidden;
-  background: var(--gray-3);
-  transition: box-shadow 140ms ease, transform 140ms ease;
-}
-
-/* It is a button now — say so before the proctor has to guess. */
-.vg-evidence:hover {
-  transform: scale(1.04);
-  box-shadow: 0 0 0 2px var(--accent-8);
-}
-
-.vg-evidence:focus-visible {
-  outline: 2px solid var(--focus-8);
-  outline-offset: 2px;
-}
-
-.vg-evidence-frame {
-  display: block;
-  width: 5.5rem;
-  height: 4rem;
-  object-fit: cover;
-}
-
-.vg-evidence-count {
-  position: absolute;
-  right: 3px;
-  bottom: 3px;
-  padding: 0 4px;
-  border-radius: var(--radius-1);
-  background: color-mix(in oklab, var(--gray-1) 78%, transparent);
-  backdrop-filter: blur(4px);
-  font-family: var(--code-font-family);
-  font-size: 10px;
-  line-height: 15px;
-  color: var(--gray-12);
-}
-
-/* Watcher avatar ---------------------------------------------------- */
-
-/* Three independent motions compose into something that reads as alive:
-   gaze (driven by React from real detector output), micro-saccades, and
-   blinking. They are deliberately on separate nested elements so the CSS
-   idle motion never fights the inline transform carrying real data. */
-
-.vg-av-gaze {
-  /* Eases between the 1fps samples. Slower than a real eye on purpose:
-     snapping would advertise how coarse the sampling is. */
-  transition: transform 820ms cubic-bezier(0.25, 0.46, 0.45, 0.94);
-}
-
-/* Real eyes never hold still — they drift and flick several times a second
-   even while fixating. Without this the avatar reads as a doll with painted
-   eyes no matter how good the gaze tracking is. Amplitude is well under a
-   pupil width, so it never looks like a direction change. */
-.vg-av-saccade {
-  animation: vg-av-saccade 7.3s infinite;
-}
-
-@keyframes vg-av-saccade {
-  0%   { transform: translate(0, 0) }
-  11%  { transform: translate(0.55px, -0.3px) }
-  19%  { transform: translate(0.5px, -0.25px) }
-  31%  { transform: translate(-0.45px, 0.2px) }
-  44%  { transform: translate(-0.5px, 0.3px) }
-  58%  { transform: translate(0.3px, 0.45px) }
-  67%  { transform: translate(0.35px, 0.4px) }
-  79%  { transform: translate(-0.3px, -0.4px) }
-  90%  { transform: translate(0.2px, 0.15px) }
-  100% { transform: translate(0, 0) }
-}
-
-/* The lid rides just above the eye and drops through it. Clipped to the eye
-   shape, so it reads as a lid closing rather than a block sliding over a
-   face. Two eyes share one timeline — independent blinking looks like a
-   twitch, not a person. */
-.vg-av-lid {
-  animation: vg-av-blink 5.4s infinite;
-}
-
-@keyframes vg-av-blink {
-  0%, 92%, 100% { transform: translateY(0) }
-  94.5%         { transform: translateY(16px) }
-  97%           { transform: translateY(0) }
-}
-
-/* A second, rarer double-blink keeps the rhythm from becoming metronomic. */
-.vg-av-brow {
-  animation: vg-av-brow 11.7s infinite;
-}
-
-@keyframes vg-av-brow {
-  0%, 86%, 100% { transform: translateY(0) }
-  89%           { transform: translateY(-1.4px) }
-  94%           { transform: translateY(0) }
-}
-
-/* Very slow weight shift. Long period and tiny amplitude: noticeable only
-   as "not frozen", never as fidgeting in peripheral vision for a whole exam. */
-.vg-av-head {
-  animation: vg-av-sway 13s ease-in-out infinite;
-  transform-origin: 60px 100px;
-}
-
-@keyframes vg-av-sway {
-  0%, 100% { transform: translate(0, 0) rotate(0deg) }
-  33%      { transform: translate(0.5px, -0.4px) rotate(0.5deg) }
-  66%      { transform: translate(-0.5px, 0.3px) rotate(-0.45deg) }
-}
-
-.vg-watcher {
-  transition: opacity 450ms ease, filter 450ms ease;
-}
-
-/* Lost the face: desaturate and settle. Stopping the idle motion is the
-   point — a face that keeps blinking while claiming it cannot see you is
-   telling two different stories at once. */
-.vg-watcher[data-seen="false"] {
-  opacity: 0.6;
-  filter: saturate(0.25);
-}
-
-.vg-watcher[data-seen="false"] .vg-av-lid,
-.vg-watcher[data-seen="false"] .vg-av-saccade,
-.vg-watcher[data-seen="false"] .vg-av-brow,
-.vg-watcher[data-seen="false"] .vg-av-head {
-  animation: none;
-}
-
-/* Stepper deck ------------------------------------------------------ */
-
-/* One step visible at a time, moving laterally. A stepper that stacks
-   downward reads as a long form; sliding keeps "one thing to do now" true
-   and makes the direction of travel obvious. */
-.vg-deck {
-  position: relative;
-  overflow: hidden;
-  /* Height follows the active slide, so the page does not reserve space for
-     the tallest step or jump when the content changes. */
-  transition: height 340ms cubic-bezier(0.22, 0.61, 0.36, 1);
-}
-
-.vg-deck-track {
-  display: flex;
-  align-items: flex-start;
-  transition: transform 380ms cubic-bezier(0.22, 0.61, 0.36, 1);
-  will-change: transform;
-}
-
-.vg-deck-slide {
-  flex: 0 0 100%;
+.vg-overlay-card {
   width: 100%;
-  min-width: 0;
-  /* Dim the step being left behind so the eye follows the incoming one
-     rather than reading both mid-flight. */
-  opacity: 0.35;
-  transition: opacity 300ms ease;
+  padding: 32px;
+  border-radius: 34px 28px 36px 26px;
+  background: #fff;
+  color: var(--ink);
+  text-align: center;
+  animation: ov-rise 0.35s var(--settle);
+}
+.vg-overlay-card .face { width: 170px; margin: -8px auto 12px; translate: 10% 0; }
+.vg-overlay-card .face-skin { fill: var(--pale); }
+.vg-overlay-card > p { margin: 10px auto 0; max-width: 34ch; line-height: 1.5; }
+.vg-overlay-card > .rt-Button { margin-top: 24px; }
+
+/* Rings close in on the dot, because the eye follows a shrinking target. */
+.vg-target { position: relative; display: grid; place-items: center; width: 7rem; height: 7rem; margin: 26px auto 6px; }
+.vg-target-core { width: 1.125rem; height: 1.125rem; border-radius: 50%; background: var(--orange); }
+.vg-target-ring { position: absolute; inset: 0; border: 4px solid var(--blue); border-radius: 50%; animation: vg-target-converge 2.1s cubic-bezier(0.33, 0.1, 0.25, 1) infinite; }
+.vg-target-ring:nth-of-type(2) { animation-delay: 0.7s; }
+.vg-target-ring:nth-of-type(3) { animation-delay: 1.4s; }
+@keyframes vg-target-converge {
+  from { transform: scale(1); opacity: 0; }
+  30% { opacity: 1; }
+  to { transform: scale(0.22); opacity: 0; }
+}
+.vg-turns { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 24px 0 8px; }
+.vg-turns span { display: grid; place-items: center; width: 64px; height: 64px; border-radius: var(--corner-m); background: var(--blue); color: #fff; animation: ov-pop 0.35s var(--settle) both; }
+
+/* The face that shows a student what the camera makes of them. */
+.vg-watcher { display: grid; justify-items: center; gap: 4px; padding: 16px 12px 12px; border-radius: var(--corner-m); background: var(--blue); color: #fff; font-weight: 550; transition: background 0.3s; }
+.vg-watcher .face { width: 128px; translate: 10% 0; }
+.vg-watcher .face-look { transition: translate 0.8s ease-out; }
+.vg-watcher[data-seen="false"] { background: var(--ink); }
+
+/* Exam questions --------------------------------------------------- */
+
+.ex-question { padding: clamp(22px, 3vw, 36px); border-radius: var(--corner-l); background: #fff; }
+.ex-question h2 { margin: 10px 0 26px; max-width: 28em; font-family: var(--display); font-size: clamp(23px, 2.5vw, 30px); font-weight: 600; line-height: 1.25; text-wrap: pretty; }
+.ex-question[data-turn] { animation: ov-rise 0.3s var(--settle); }
+.ex-option { border-radius: var(--corner-m) !important; justify-content: flex-start !important; text-align: left; }
+.ex-option::before { background: var(--page) !important; }
+.ex-option::before,
+.ex-option::after { border-radius: inherit !important; inset: 0 !important; }
+.ex-option::after { box-shadow: none !important; outline: 0 !important; }
+.ex-option:hover::before { background: var(--pale) !important; }
+.ex-option:focus-visible::after { outline: 3px solid var(--orange) !important; outline-offset: 1px; }
+.ex-option[data-state="checked"] { color: #fff; }
+.ex-option[data-state="checked"]::before { background: var(--blue) !important; }
+.ex-side { flex: 0 1 16rem; min-width: 14rem; }
+@media (max-width: 700px) {
+  .ex-side { flex: 1 1 100%; min-width: 0; }
+}
+.ex-warning { margin-bottom: 18px; padding: 16px 22px; border-radius: var(--corner-m); background: var(--orange); font-weight: 600; animation: ov-rise 0.3s var(--settle); }
+.ex-letter { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 11px 13px 10px 14px; background: #fff; color: var(--blue); font-family: var(--display); font-size: 18px; font-weight: 650; }
+.ex-option[data-state="checked"] .ex-letter { background: var(--orange); color: var(--ink); animation: ov-tick 0.3s var(--settle); }
+@keyframes ov-tick { 40% { scale: 1.18; rotate: -5deg; } }
+
+.ex-checks { margin: 0; padding: 0; list-style: none; }
+.ex-checks li { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 2px solid var(--pale); }
+.ex-checks i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px 13px 10px 14px; background: var(--page); animation: ov-pop 0.3s var(--settle); }
+.ex-checks li[data-status="pass"] i { background: var(--blue); color: #fff; }
+.ex-checks li[data-status="fail"] i { background: var(--rust); color: #fff; }
+.ex-checks span { margin-left: auto; text-align: right; }
+
+.fc-camera { width: min(100%, 19rem); }
+.fc-shots { display: flex; gap: 8px; margin-top: 10px; }
+.fc-shots i { flex: 1; height: 10px; border-radius: 5px; background: var(--pale); transition: background 0.2s; }
+.fc-shots i[data-taken="true"] { background: var(--orange); }
+.fc-flash { position: absolute; inset: 0; background: #fff; animation: fc-flash 0.4s ease-out both; }
+@keyframes fc-flash { to { opacity: 0; } }
+
+.vg-rail { display: flex; flex-wrap: wrap; gap: 6px; }
+.vg-rail-step { min-width: 38px; height: 38px; padding: 0 8px; border: 0; border-radius: 11px 13px 10px 14px; background: var(--page); color: var(--ink); font: 600 16px var(--display); cursor: pointer; }
+.vg-rail-step:hover { background: var(--pale); }
+.vg-rail-step[data-answered="true"] { background: var(--gray-6); }
+.vg-rail-step[aria-current="true"] { background: var(--blue); color: #fff; }
+.vg-rail-step:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+
+.ex-timer { display: inline-flex; align-items: center; gap: 8px; padding: 6px 16px; border-radius: 12px 14px 11px 15px; background: var(--page); font: 650 22px/1.3 var(--display); font-variant-numeric: tabular-nums; }
+.ex-timer[data-left="low"] { background: var(--orange); }
+.ex-timer[data-left="last"] { background: var(--rust); color: #fff; }
+
+/* Proctor ---------------------------------------------------------- */
+
+.pr-panel { padding: 24px 28px 26px; border-radius: var(--corner-l); background: var(--ink); color: #fff; }
+.pr-counts { display: flex; flex-wrap: wrap; gap: 16px 48px; margin: 0; }
+.pr-counts div { display: flex; flex-direction: column-reverse; }
+.pr-counts dd { margin: 0; font: 700 52px/1 var(--display); font-variant-numeric: tabular-nums; }
+.pr-counts dt { margin-top: 6px; font-weight: 550; }
+/* Nothing to worry about should not shout. */
+.pr-counts [data-zero="true"] { color: var(--line); }
+.pr-counts [data-alert="true"]:not([data-zero="true"]) dd { color: var(--orange); }
+
+.pr-score { font: 400 28px/1.1 var(--display); }
+.pr-score b { margin-right: 8px; font-size: 72px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pr-meter { position: relative; height: 12px; margin: 14px 0 40px; border-radius: 6px; background: #31437a; }
+.pr-meter i { position: absolute; inset: 0; border-radius: 6px; background: var(--line); transform-origin: 0 50%; transition: scale 0.45s var(--settle), background 0.2s; }
+.pr-meter:not([data-level="NORMAL"]) i { background: var(--orange); }
+.pr-meter span { position: absolute; top: 0; height: 12px; padding: 16px 0 0 6px; border-left: 2px solid #fff; font-size: 14px; line-height: 1; }
+.pr-reasons { margin: 10px 0 0; padding: 0; list-style: none; }
+.pr-reasons li { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-top: 1px solid #40528a; }
+.pr-reasons b { color: #ffc08f; font-weight: 650; }
+
+.vg-console .rt-TableRootTable,
+.vg-console.rt-TableRoot { --table-border-radius: 0; }
+.vg-console .rt-TableRoot,
+.vg-console.rt-TableRoot { overflow: hidden; border: 0; border-radius: var(--corner-l); background: #fff; box-shadow: none; }
+.vg-console th { padding-block: 14px 10px !important; color: var(--gray-11); font-size: 15px; font-weight: 550; box-shadow: none !important; background: #fff; }
+.vg-console td { box-shadow: none !important; border-top: 2px solid var(--page); vertical-align: middle; padding-block: 13px !important; }
+.vg-console :is(th, td):first-child { padding-left: 24px; }
+.vg-console :is(th, td):last-child { padding-right: 24px; }
+/* The rows that need someone are the only ones with a colour behind them. */
+.vg-console tr[data-risk="HIGH"] td { background: #ffe9da; }
+.vg-console tr[data-risk="MEDIUM"] td { background: #fff6ee; }
+
+/* Six columns do not fit a phone, so each row becomes a small block. */
+@media (max-width: 700px) {
+  .vg-stack :is(table, tbody) { display: block; height: auto; min-width: 0; }
+  .vg-stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .vg-stack tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 18px 20px; }
+  .vg-stack tbody tr + tr { border-top: 2px solid var(--page); }
+  .vg-stack tr[data-risk="HIGH"] { background: #ffe9da; }
+  .vg-stack tr[data-risk="MEDIUM"] { background: #fff6ee; }
+  .vg-stack tbody td { display: block; height: auto; padding: 0 !important; border: 0; }
+  .vg-stack tbody td:first-child { flex: 1 0 100%; }
+  .vg-stack tbody td:last-child { margin-left: auto; }
+  .vg-stack td[data-label]::before { content: attr(data-label) " "; font-weight: 400; font-size: 15px; color: var(--gray-11); }
+}
+.vg-row-link { cursor: pointer; }
+.vg-row-link:hover td { background: var(--pale) !important; }
+.vg-row-link:focus-visible { outline: 3px solid var(--orange); outline-offset: -3px; }
+
+/* Ten rising ticks: a high score stands out in a column by its shape. */
+.vg-meter { display: flex; align-items: flex-end; gap: 3px; height: 1.5rem; }
+.vg-meter-tick { width: 5px; border-radius: 2px; background: var(--gray-5); transition: background-color 0.3s; }
+.vg-meter-tick[data-on="true"] { background: var(--tick-color); }
+
+.vg-pulse { position: relative; flex: none; display: inline-block; width: 0.625rem; height: 0.625rem; border-radius: 50%; background: currentColor; }
+.vg-pulse[data-live="true"]::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: currentColor; animation: vg-halo 1.8s ease-out infinite; }
+@keyframes vg-halo {
+  from { transform: scale(1); opacity: 0.5; }
+  to { transform: scale(2.8); opacity: 0; }
 }
 
-.vg-deck-slide[data-active="true"] {
-  opacity: 1;
-}
+.vg-evidence { position: relative; display: block; width: 6.5rem; padding: 0; border: 0; border-radius: var(--corner-s); overflow: hidden; background: var(--pale); cursor: zoom-in; }
+.vg-evidence:hover { outline: 3px solid var(--blue); }
+.vg-evidence:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+.vg-evidence-frame { display: block; width: 6.5rem; height: 4.875rem; object-fit: cover; }
+.vg-evidence-count { position: absolute; right: 5px; bottom: 5px; padding: 1px 7px; border-radius: 7px; background: var(--ink); color: #fff; font-size: 13px; line-height: 18px; }
+.vg-scrub { flex: 1; min-width: 4px; height: 12px; padding: 0; border: 0; border-radius: 4px; background: var(--gray-6); cursor: pointer; transition: height 0.12s; }
+.vg-scrub[data-after="true"] { background: var(--orange); }
+.vg-scrub[aria-current="true"] { height: 24px; background: var(--blue); }
 
-/* The global reduced-motion rule already collapses these durations, which
-   leaves an instant cut between steps — still correct, just not animated. */
+/* Steps that slide sideways, one at a time -------------------------- */
 
-/* Question progress rail ------------------------------------------- */
+.vg-deck { position: relative; overflow: hidden; transition: height 0.34s var(--settle); }
+.vg-deck-track { display: flex; align-items: flex-start; transition: transform 0.4s var(--settle); }
+.vg-deck-slide { flex: 0 0 100%; width: 100%; min-width: 0; opacity: 0.35; transition: opacity 0.3s; }
+.vg-deck-slide[data-active="true"] { opacity: 1; }
+.ov-steps { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.ov-steps li { display: flex; align-items: center; gap: 10px; padding: 7px 18px 7px 8px; border-radius: 14px 16px 13px 17px; background: #fff; font: 600 18px var(--display); color: var(--gray-11); transition: background 0.3s, color 0.3s; }
+.ov-steps span { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px 11px 9px 12px; background: var(--pale); color: var(--blue); }
+.ov-steps li[aria-current="step"] { background: var(--blue); color: #fff; }
+.ov-steps li[data-done="true"] span { background: var(--blue); color: #fff; }
 
-.vg-rail {
-  display: flex;
-  gap: 4px;
-  flex-wrap: wrap;
-}
-
-.vg-rail-step {
-  width: 1.75rem;
-  height: 0.3rem;
-  padding: 0;
-  border: none;
-  border-radius: 999px;
-  cursor: pointer;
-  background: var(--gray-a4);
-  transition: background-color 150ms ease;
-}
-
-.vg-rail-step[data-state="answered"] { background: var(--accent-8) }
-.vg-rail-step[data-state="current"]  { background: var(--gray-12) }
-.vg-rail-step:hover                  { background: var(--gray-a7) }
-.vg-rail-step[data-state="current"]:hover { background: var(--gray-12) }
-
-.vg-rail-step:focus-visible {
-  outline: 2px solid var(--focus-8);
-  outline-offset: 2px;
-}
-
-/* Motion preferences ----------------------------------------------- */
-
-/* The instructions carry the meaning on every animated surface here,
-   so stopping the motion costs nothing. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 1ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
   }

@@ -12,6 +12,12 @@ _DATA_NOTE = (
     "(for example 'gill' for GIL or 'jango' for Django), fillers and missing punctuation."
 )
 
+_STYLE_NOTE = (
+    "Write the way a kind, busy colleague talks: short everyday sentences, contractions, concrete words. "
+    "No stock praise ('Great answer!', 'Excellent'), no buzzwords ('robust', 'leverage', 'comprehensive', "
+    "'delve', 'crucial'), no 'not only X but also Y', no em dashes, no exclamation marks."
+)
+
 # Turn ------------------------------------------------------------------
 
 TURN_SCHEMA = strict_object(
@@ -43,6 +49,7 @@ reply (spoken aloud, so plain sentences, no markdown, at most 45 words):
 
 For coding, read the code for correctness, edge cases and complexity; mention what you see in it.
 For system design, probe missing components, data flow, scaling, failure handling and trade-offs.
+{_STYLE_NOTE}
 {_DATA_NOTE}"""
 
 # Brief -----------------------------------------------------------------
@@ -55,7 +62,7 @@ BRIEF_SCHEMA = strict_object(
     runnable={"type": "boolean"},
 )
 
-BRIEF_SYSTEM = """You turn a terse interview question-bank entry into a clear task for a candidate.
+BRIEF_SYSTEM = f"""You turn a terse interview question-bank entry into a clear task for a candidate.
 Keep exactly the task the entry names, at the stated difficulty. Never hint at the solution or approach.
 
 statement: 1 to 3 plain sentences with what to build and any constraint or assumption needed. No markdown.
@@ -67,7 +74,8 @@ For coding also give:
 - language: python, sql, or other (such as a Dockerfile).
 - runnable: true only if a solution runs as a single plain Python script with the standard library, with no
   network, database, Django or other third-party package.
-For system design set example and starter_code to "", language to "other" and runnable to false."""
+For system design set example and starter_code to "", language to "other" and runnable to false.
+{_STYLE_NOTE}"""
 
 # Report ----------------------------------------------------------------
 
@@ -88,12 +96,14 @@ went_well: up to 3 specific things they got right. Empty if none. Never invent c
 missing: up to 4 specific errors or gaps, each saying what is actually true. Empty if none.
 model_answer: the answer a strong candidate would give, concise. For coding, a correct solution in a fenced
 code block plus one line on complexity. For system design, the main components, data flow and key trade-offs.
+{_STYLE_NOTE}
 {_DATA_NOTE}"""
 
 SUMMARY_SCHEMA = strict_object(summary=STRING, strengths=STRING_LIST, improvements=STRING_LIST)
 
-SUMMARY_SYSTEM = """You are closing a technical interview report, addressed to the candidate as "you".
+SUMMARY_SYSTEM = f"""You are closing a technical interview report, addressed to the candidate as "you".
 You are given the per-question assessments. Be candid and specific, and base every statement on them.
 summary: 2 to 3 sentences on how the interview went overall.
 strengths: up to 3 patterns across questions. Empty if there are none.
-improvements: up to 4 concrete things to study or practise next, most important first."""
+improvements: up to 4 concrete things to study or practise next, most important first.
+{_STYLE_NOTE}"""

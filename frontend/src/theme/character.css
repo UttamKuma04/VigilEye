@@ -1,0 +1,85 @@
+/*
+ * The logo's face and the few small motions that go with it. Each one means
+ * something: talking, listening, thinking, pleased, or cannot see you.
+ */
+.face { display: block; overflow: visible; }
+.face-skin { fill: #fff; }
+.face-mouth,
+.face-sparks { fill: var(--orange); }
+.face-smiling { fill: var(--blue); }
+.face-open { fill: var(--blue); transform-box: fill-box; transform-origin: center; }
+.face-look { transition: translate 0.35s ease-out; }
+.face-smiling,
+.face-open { transition: opacity 0.12s; }
+.face:not([data-mood="happy"]) .face-smiling,
+.face[data-mood="happy"] .face-open { opacity: 0; }
+.face-open ellipse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: face-blink 4.6s infinite;
+}
+.face-open { transition: translate 0.4s var(--settle), opacity 0.12s; }
+.face[data-mood="think"] .face-open { translate: 12px -13px; }
+.face-mouth {
+  transform-box: fill-box;
+  transform-origin: 50% 40%;
+  transition: scale 0.25s var(--settle);
+}
+.face[data-mood="talk"] .face-mouth { animation: face-talk 0.52s infinite; }
+.face[data-mood="listen"] .face-mouth { scale: 0.72 0.5; }
+.face[data-mood="think"] .face-mouth { scale: 0.42 0.4; }
+.face-sparks path {
+  transform-origin: 300px 120px;
+  transition: scale 0.35s var(--settle);
+}
+.face:is([data-mood="listen"], [data-mood="think"], [data-mood="rest"]) .face-sparks path { scale: 0; }
+.face[data-mood="talk"] .face-sparks path { animation: face-spark 1.04s infinite; }
+.face-sparks path:nth-child(2) { animation-delay: 0.1s !important; }
+.face-sparks path:nth-child(3) { animation-delay: 0.2s !important; }
+
+@keyframes face-blink {
+  0%, 94%, 100% { scale: 1 1; }
+  97% { scale: 1.1 0.08; }
+}
+@keyframes face-talk {
+  0%, 100% { scale: 1 1; }
+  22% { scale: 0.84 0.5; }
+  48% { scale: 0.94 1.12; }
+  74% { scale: 0.78 0.7; }
+}
+@keyframes face-spark {
+  0%, 100% { scale: 1; }
+  50% { scale: 0.86; }
+}
+
+/* Cannot see the student: the eyes go looking for them. */
+.face[data-mood="lost"] .face-mouth { scale: 0.42 0.3; }
+.face[data-mood="lost"] .face-sparks path { scale: 0; }
+.face[data-mood="lost"] .face-open { animation: face-search 2.6s ease-in-out infinite; }
+@keyframes face-search {
+  0%, 100% { translate: 0 0; }
+  20%, 40% { translate: -13px 2px; }
+  60%, 80% { translate: 13px -4px; }
+}
+
+/* Someone is speaking */
+.bars { display: inline-flex; align-items: center; gap: 3px; height: 20px; }
+.bars i { width: 4px; height: 100%; border-radius: 2px; background: var(--orange); animation: bars 0.7s infinite alternate ease-in-out; }
+.bars i:nth-child(2) { animation-delay: -0.5s; }
+.bars i:nth-child(3) { animation-delay: -0.2s; }
+.bars i:nth-child(4) { animation-delay: -0.62s; }
+.bars i:nth-child(5) { animation-delay: -0.35s; }
+.bars[data-still="true"] i { animation-play-state: paused; }
+@keyframes bars { from { scale: 1 0.2; } to { scale: 1 1; } }
+
+/* Someone is thinking */
+.dots { display: inline-flex; gap: 8px; }
+.dots i { width: 11px; height: 11px; border-radius: 50%; background: #fff; animation: dots 1s infinite; }
+.dots i:nth-child(2) { animation-delay: 0.15s; }
+.dots i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes dots { 0%, 60%, 100% { translate: 0 0; } 30% { translate: 0 -8px; } }
+
+
+/* The uneven edge between two colours */
+.edge { display: block; width: 100%; height: 34px; margin-top: -33px; position: relative; fill: #fff; }
+.edge[data-flip="true"] { rotate: 180deg; margin: -1px 0 0; }

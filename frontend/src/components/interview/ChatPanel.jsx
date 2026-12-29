@@ -1,6 +1,7 @@
 import { ArrowDownIcon, SpeakerLoudIcon, StopIcon } from "@radix-ui/react-icons";
-import { Badge, Box, Button, Flex, IconButton, Text, Tooltip } from "@radix-ui/themes";
+import { Box, Button, Flex, IconButton, Text, Tooltip } from "@radix-ui/themes";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Dots } from "../Signals";
 import RichText from "./RichText";
 
 const NEAR_BOTTOM_PX = 80;
@@ -14,6 +15,9 @@ export default function ChatPanel({ messages, pending, thinking, speakingId, onS
   const following = useRef(true);
   const gliding = useRef(false); // our own smooth scroll is under way
   const [behind, setBehind] = useState(false);
+  // Lines that were here on arrival are simply there. New ones, and the opening
+  // question, appear word by word as they are spoken.
+  const [seen] = useState(() => (messages.length > 1 ? messages.at(-1).id : 0));
 
   function toLatest() {
     const el = scroller.current;
@@ -79,84 +83,77 @@ export default function ChatPanel({ messages, pending, thinking, speakingId, onS
         aria-label="Interview conversation"
         tabIndex={0}
       >
-        <Flex direction="column" gap="4" p="4">
+        <Flex direction="column" gap="4" className="iv-chat-lines">
           {messages.map((m) => (
             <Message
               key={m.id}
               message={m}
+              fresh={m.id > seen}
               speaking={speakingId === m.id}
               onSpeak={onSpeak && (() => onSpeak(m.id))}
               onStop={onStop}
             />
           ))}
-          {pending && <Message message={{ role: "CANDIDATE", kind: "ANSWER", ...pending }} />}
+          {pending && <Message fresh message={{ role: "CANDIDATE", kind: "ANSWER", ...pending }} />}
           {thinking && (
-            <Flex align="center" gap="2" role="status">
-              <span className="iv-dots" aria-hidden="true">
-                <i />
-                <i />
-                <i />
+            <div className="iv-thinking" role="status">
+              <span className="iv-bubble">
+                <Dots />
               </span>
-              <Text size="1" color="gray">
-                {thinking}
-              </Text>
-            </Flex>
+              {thinking.trim() || <span className="ov-sr">Thinking</span>}
+            </div>
           )}
           {children}
         </Flex>
       </Box>
       {behind && (
-        <Button className="iv-latest" size="1" radius="full" onClick={toLatest}>
-          <ArrowDownIcon /> Latest message
+        <Button className="iv-latest" size="2" onClick={toLatest}>
+          <ArrowDownIcon /> Newest
         </Button>
       )}
     </Box>
   );
 }
 
-export function Message({ message, speaking, onSpeak, onStop }) {
+export function Message({ message, fresh = false, speaking, onSpeak, onStop }) {
   const mine = message.role === "CANDIDATE";
   if (message.kind === "SKIP") {
     return (
-      <Text size="1" color="gray" align="center">
+      <Text color="gray" align="center">
         {message.text}
       </Text>
     );
   }
   return (
-    <Box className="iv-message" data-mine={mine} data-kind={message.kind}>
-      <Flex align="center" gap="2" mb="1" minHeight="20px" justify={mine ? "end" : "start"}>
-        <Text size="1" weight="medium" color="gray">
-          {mine ? "You" : "Interviewer"}
+    // A sent answer already popped in while it was pending, so once the server
+    // has it only the swap happens, unseen.
+    <Box className="iv-message" data-mine={mine} data-kind={message.kind} data-fresh={fresh && (!mine || !message.id)}>
+      <Flex align="center" gap="2" mb="1" minHeight="24px" justify={mine ? "end" : "start"}>
+        <Text size="2" weight="medium">
+          {mine ? "You" : message.kind === "FOLLOW_UP" ? "OvynAI follows up" : "OvynAI"}
         </Text>
-        {message.kind === "FOLLOW_UP" && (
-          <Badge size="1" color="gray">
-            Follow-up
-          </Badge>
-        )}
         {!mine && onSpeak && (
-          <Tooltip content={speaking ? "Stop" : "Hear this"}>
+          <Tooltip content={speaking ? "Stop" : "Hear it again"}>
             <IconButton
               size="1"
               variant="ghost"
-              color={speaking ? "indigo" : "gray"}
               onClick={speaking ? onStop : onSpeak}
-              aria-label={speaking ? "Stop speaking" : "Hear this message"}
+              aria-label={speaking ? "Stop speaking" : "Hear this again"}
             >
               {speaking ? <StopIcon /> : <SpeakerLoudIcon />}
             </IconButton>
           </Tooltip>
         )}
       </Flex>
-      <Box className="iv-bubble">
+      <div className="iv-bubble">
         {/* Candidate text is shown as typed; only the interviewer writes markup. */}
-        {mine ? <p className="iv-prose">{message.text}</p> : <RichText>{message.text}</RichText>}
-        {message.has_workspace && (
-          <Text as="div" size="1" mt="1" className="iv-attached">
-            Work attached
-          </Text>
+        {mine ? (
+          <p className="iv-prose">{message.text}</p>
+        ) : (
+          <RichText reveal={fresh}>{message.text}</RichText>
         )}
-      </Box>
+        {message.has_workspace && <p className="iv-attached">Your work is attached</p>}
+      </div>
     </Box>
   );
 }

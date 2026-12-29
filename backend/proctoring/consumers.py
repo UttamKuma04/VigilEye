@@ -430,7 +430,7 @@ class ExamConsumer(AsyncWebsocketConsumer):
                 await self.send(text_data=json.dumps({
                     "type": "warning",
                     "kind": "FACE_NOT_DETECTED",
-                    "message": "Face not detected. Please remain visible to the camera.",
+                    "message": "We can't see your face. Move back in front of the camera.",
                 }))
             await self.send(text_data=json.dumps({"type": "face_status", "face": "NOT_DETECTED"}))
         else:
@@ -605,7 +605,7 @@ class ExamConsumer(AsyncWebsocketConsumer):
                 if abs(baseline["pitch"]) > thresholds.CAMERA_TOO_LOW_PITCH_DEG:
                     await self.send(text_data=json.dumps({
                         "type": "warning",
-                        "message": "Raise your laptop or tilt the camera so it is level with your eyes.",
+                        "message": "Raise your laptop or tilt the camera until it's level with your eyes.",
                     }))
 
                 if not state.liveness_done_at_start:
@@ -615,7 +615,7 @@ class ExamConsumer(AsyncWebsocketConsumer):
                 state.calibrating = False
                 state.calibration_started_at = None
                 await self.send(text_data=json.dumps(
-                    {"type": "calibration_failed", "message": "We couldn't see your face. Please try again."}
+                    {"type": "calibration_failed", "message": "Look straight at the camera with some light on your face, then try again."}
                 ))
             return
 
@@ -846,7 +846,7 @@ class ExamConsumer(AsyncWebsocketConsumer):
             if camera_gap:
                 await self._emit_open("CAMERA_DISABLED")
                 await self.send(text_data=json.dumps(
-                    {"type": "warning", "message": "Camera feed not received. Please check your camera."}
+                    {"type": "warning", "message": "We're not getting a picture. Check your camera."}
                 ))
             else:
                 await self._emit_close("CAMERA_DISABLED")
@@ -859,7 +859,7 @@ class ExamConsumer(AsyncWebsocketConsumer):
             if mic_gap:
                 await self._emit_open("MIC_DISABLED")
                 await self.send(text_data=json.dumps(
-                    {"type": "warning", "message": "Microphone audio not received. Please check your microphone."}
+                    {"type": "warning", "message": "We're not getting any sound. Check your microphone."}
                 ))
             else:
                 await self._emit_close("MIC_DISABLED")

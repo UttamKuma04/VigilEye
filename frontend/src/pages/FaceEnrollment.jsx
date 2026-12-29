@@ -1,28 +1,8 @@
-import {
-  ArrowLeftIcon,
-  ChatBubbleIcon,
-  CheckIcon,
-  ExclamationTriangleIcon,
-  LockClosedIcon,
-  SpeakerOffIcon,
-  TrashIcon,
-  VideoIcon,
-} from "@radix-ui/react-icons";
-import {
-  Badge,
-  Box,
-  Button,
-  Callout,
-  Card,
-  Checkbox,
-  Flex,
-  Progress,
-  Separator,
-  Text,
-} from "@radix-ui/themes";
+import { Button, Checkbox, Flex, Text } from "@radix-ui/themes";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AppShell, { PageHeading } from "../components/AppShell";
+import { ErrorPanel } from "../components/PageState";
 import SlideDeck from "../components/SlideDeck";
 import { enrollFace } from "../services/face";
 
@@ -77,7 +57,7 @@ export default function FaceEnrollment() {
       streamRef.current = media;
       setStream(media);
     } catch {
-      setError("Camera permission is required for face enrollment.");
+      setError("We need your camera for this. Allow it in your browser, then try again.");
     }
   }
 
@@ -110,7 +90,7 @@ export default function FaceEnrollment() {
     } catch (err) {
       setError(
         err.response?.data?.detail ||
-          "Enrollment failed. Please check your lighting and try again."
+          "That didn’t work. Try again with more light on your face."
       );
     } finally {
       setCapturing(false);
@@ -122,242 +102,130 @@ export default function FaceEnrollment() {
   const busy = capturing || submitting;
 
   return (
-    <AppShell eyebrow="Face check" size="2">
+    <AppShell size="2">
       <PageHeading
         title="Set up your face check"
-        description="This happens once. We use it to confirm that the person sitting each exam is you."
+        description="You do this once. We use it to check that it’s really you taking each exam."
       />
 
-      <Steps current={step} labels={["Consent", "Camera", "Capture"]} />
+      <Steps current={step} labels={["Read this", "Camera", "Three pictures"]} />
 
-      {/* Errors sit outside the deck: whichever step produced one, the
-          student needs to keep seeing it while they react. */}
+      {/* Outside the deck, so it stays in view whichever step caused it. */}
       {error && (
-        <Callout.Root color="red" variant="surface" size="2" mt="4">
-          <Callout.Icon>
-            <ExclamationTriangleIcon />
-          </Callout.Icon>
-          <Callout.Text>{error}</Callout.Text>
-        </Callout.Root>
+        <div style={{ marginTop: 20 }}>
+          <ErrorPanel title="Not done yet" message={error} />
+        </div>
       )}
 
-      <Box mt="4">
+      <div style={{ marginTop: 20 }}>
         <SlideDeck step={step} label="Face check steps">
-          {/* 1 — consent ------------------------------------------------ */}
-          <Card size="3">
-            <Text as="div" size="3" weight="bold" mb="1">
-              What we record, and what we do not
+          <section className="ex-question">
+            <h2 className="ov-title">What we keep, and what we don’t</h2>
+            <Text as="p" style={{ margin: "12px 0 20px" }}>
+              While an exam is open, OvynAI watches your camera, microphone and browser. If something
+              looks unusual it adds a flag, and a person looks at the flag before it affects you.
             </Text>
-            <Text as="p" size="2" color="gray" style={{ margin: "0 0 16px", maxWidth: "62ch" }}>
-              OvynAI watches your camera, microphone and browser activity while
-              an exam is open. Nothing here is a judgement — a person reviews
-              every flag before it affects you.
-            </Text>
-
-            <Flex direction="column" gap="3">
-              <Disclosure
-                tone="accent"
-                icon={<LockClosedIcon />}
-                title="A numeric face template"
-                body="Your profile holds a list of numbers derived from three frames, not a picture of you. The frames themselves are not stored."
-              />
-              <Disclosure
-                tone="accent"
-                icon={<VideoIcon />}
-                title="Screenshots, only when something is flagged"
-                body="There is no continuous recording. A short burst of frames is kept around a flagged moment so your proctor can see the context."
-              />
-              <Disclosure
-                tone="jade"
-                icon={<SpeakerOffIcon />}
-                title="No audio recordings"
-                body="Audio is analysed for voices as it arrives. No recording is kept, and nothing can be played back."
-              />
-              <Disclosure
-                tone="jade"
-                icon={<TrashIcon />}
-                title="Evidence is deleted after 30 days"
-                body="Removal is automatic — nobody has to request it."
-              />
-              <Disclosure
-                tone="jade"
-                icon={<ChatBubbleIcon />}
-                title="You get the last word"
-                body="Your report lists everything that was flagged. You can add an explanation to any item for 48 hours afterwards, and your proctor sees it before they decide."
-              />
-            </Flex>
-
-            <Separator size="4" my="4" />
-
-            <Text as="label" size="2">
-              <Flex gap="2" align="start">
-                <Checkbox checked={consent} onCheckedChange={handleConsentChange} />
-                <Text>I have read the above and agree to be monitored during exams.</Text>
+            <ul className="ov-facts">
+              <li>
+                <strong>Your face becomes a list of numbers</strong>
+                We work them out from three pictures, then keep the numbers and not the pictures.
+              </li>
+              <li>
+                <strong>Pictures are kept only around a flag</strong>
+                There is no video of your exam. Your proctor can see your latest camera picture while
+                you work.
+              </li>
+              <li>
+                <strong>Sound is never recorded</strong>
+                We listen for voices as you go. Nothing can be played back.
+              </li>
+              <li>
+                <strong>Flag pictures are deleted after 30 days</strong>
+                You don’t need to ask.
+              </li>
+              <li>
+                <strong>You can explain</strong>
+                After the exam you see everything that was flagged. You have 48 hours to add a note,
+                and your proctor reads it before deciding.
+              </li>
+            </ul>
+            <Text as="label" size="3" weight="medium" style={{ display: "block", marginTop: 26 }}>
+              <Flex gap="3" align="start">
+                <Checkbox size="3" checked={consent} onCheckedChange={handleConsentChange} />
+                I’ve read this and I’m happy to be watched during exams.
               </Flex>
             </Text>
-          </Card>
+          </section>
 
-          {/* 2 — camera permission -------------------------------------- */}
-          <Card size="3">
-            <Flex direction="column" gap="3" align="start">
-              <Box>
-                <Text as="div" size="3" weight="bold" mb="1">
-                  Turn on your camera
-                </Text>
-                <Text as="p" size="2" color="gray" style={{ margin: 0, maxWidth: "58ch" }}>
-                  Your browser will ask for permission. Nothing is sent anywhere
-                  until you press capture on the next step.
-                </Text>
-              </Box>
-              <Flex gap="2" align="center" wrap="wrap">
-                <Button size="3" onClick={startCamera}>
-                  <VideoIcon /> Allow camera access
-                </Button>
-                <BackButton onClick={() => handleConsentChange(false)}>
-                  Back to consent
-                </BackButton>
-              </Flex>
+          <section className="ex-question">
+            <h2 className="ov-title">Turn on your camera</h2>
+            <Text as="p" style={{ margin: "12px 0 24px" }}>
+              Your browser will ask first. Nothing is sent until you take the pictures.
+            </Text>
+            <Flex gap="4" align="center" wrap="wrap">
+              <Button size="3" onClick={startCamera}>
+                Turn on camera
+              </Button>
+              <Button size="3" variant="soft" onClick={() => handleConsentChange(false)}>
+                Back
+              </Button>
             </Flex>
-          </Card>
+          </section>
 
-          {/* 3 — capture ------------------------------------------------ */}
-          <Card size="3">
-            <Flex gap="4" wrap="wrap" align="start">
-              <Box style={{ width: "min(100%, 20rem)" }}>
-                <div className="vg-video-frame" data-reticle="true">
+          <section className="ex-question">
+            <Flex gap="6" wrap="wrap" align="start">
+              <div className="fc-camera" data-count={captureCount}>
+                <div className="vg-video-frame">
                   <video ref={videoRef} autoPlay playsInline muted className="vg-video" />
+                  {/* A blink of white for each picture, as a camera would. */}
+                  {captureCount > 0 && <i key={captureCount} className="fc-flash" />}
                 </div>
-              </Box>
+                <div
+                  className="fc-shots"
+                  role="status"
+                  aria-label={`${captureCount} of ${CAPTURE_COUNT} pictures taken`}
+                >
+                  {Array.from({ length: CAPTURE_COUNT }, (_, i) => (
+                    <i key={i} data-taken={i < captureCount} />
+                  ))}
+                </div>
+              </div>
 
-              <Box style={{ flex: 1, minWidth: "16rem" }}>
-                <Text as="div" size="3" weight="bold" mb="2">
-                  Get into position
-                </Text>
-                <Flex direction="column" gap="2" mb="4">
-                  <Hint>Face the camera straight on, eyes level with the lens.</Hint>
-                  <Hint>Even light on your face — avoid a bright window behind you.</Hint>
-                  <Hint>Take off hats and sunglasses; glasses are fine.</Hint>
-                  <Hint>Make sure nobody else is in frame.</Hint>
-                </Flex>
-
-                {capturing && (
-                  <Box mb="3">
-                    <Flex justify="between" mb="1">
-                      <Text size="1" color="gray">
-                        Capturing
-                      </Text>
-                      <Text size="1" color="gray" className="vg-tnum">
-                        {captureCount} of {CAPTURE_COUNT}
-                      </Text>
-                    </Flex>
-                    <Progress value={(captureCount / CAPTURE_COUNT) * 100} size="2" />
-                  </Box>
-                )}
-
-                <Flex gap="2" align="center" wrap="wrap">
+              <div style={{ flex: "1 1 15rem" }}>
+                <h2 className="ov-title">{capturing ? "Hold still" : "Look at the camera"}</h2>
+                <ul className="ov-list" style={{ margin: "14px 0 24px" }}>
+                  <li>Face it straight on</li>
+                  <li>Put the light in front of you, not behind</li>
+                  <li>Take off hats and sunglasses. Glasses are fine</li>
+                  <li>Make sure you’re alone in the picture</li>
+                </ul>
+                <Flex gap="3" align="center" wrap="wrap">
                   <Button size="3" onClick={runEnrollment} loading={busy}>
-                    {submitting ? "Submitting" : capturing ? "Hold still" : "Capture and finish"}
+                    Take three pictures
                   </Button>
-                  {/* Disabled mid-capture: pulling the camera out from under
-                      a run in progress would fail confusingly. */}
-                  <BackButton onClick={stopCamera} disabled={busy}>
+                  {/* Not while capturing: the camera would vanish mid-run. */}
+                  <Button size="3" variant="soft" onClick={stopCamera} disabled={busy}>
                     Back
-                  </BackButton>
+                  </Button>
                 </Flex>
-              </Box>
+              </div>
             </Flex>
-          </Card>
+          </section>
         </SlideDeck>
-      </Box>
+      </div>
     </AppShell>
   );
 }
 
-function BackButton({ onClick, disabled, children }) {
-  return (
-    <Button size="2" variant="ghost" color="gray" onClick={onClick} disabled={disabled}>
-      <ArrowLeftIcon /> {children}
-    </Button>
-  );
-}
-
-/**
- * A three-dot stepper. Worth the space here because the consent text is
- * long, and a student needs to know the reading is not the whole task.
- */
 function Steps({ current, labels }) {
   return (
-    <Flex align="center" gap="2" wrap="wrap">
-      {labels.map((label, i) => {
-        const done = i < current;
-        const active = i === current;
-        return (
-          <Flex key={label} align="center" gap="2">
-            {i > 0 && (
-              <Box
-                style={{
-                  width: "1.5rem",
-                  height: 2,
-                  borderRadius: 2,
-                  background: done || active ? "var(--accent-8)" : "var(--gray-a4)",
-                  transition: "background-color 300ms ease",
-                }}
-              />
-            )}
-            <Badge
-              size="2"
-              variant={active ? "solid" : done ? "soft" : "surface"}
-              color={done || active ? "indigo" : "gray"}
-            >
-              {done ? <CheckIcon /> : <span className="vg-num">{i + 1}</span>}
-              {label}
-            </Badge>
-          </Flex>
-        );
-      })}
-    </Flex>
-  );
-}
-
-function Disclosure({ icon, title, body, tone }) {
-  return (
-    <Flex gap="3" align="start">
-      <Flex
-        align="center"
-        justify="center"
-        flexShrink="0"
-        mt="1"
-        style={{
-          width: "1.5rem",
-          height: "1.5rem",
-          borderRadius: "var(--radius-2)",
-          background: tone === "jade" ? "var(--jade-a3)" : "var(--accent-a3)",
-          color: tone === "jade" ? "var(--jade-11)" : "var(--accent-11)",
-        }}
-      >
-        {icon}
-      </Flex>
-      <Box>
-        <Text as="div" size="2" weight="medium">
-          {title}
-        </Text>
-        <Text as="p" size="2" color="gray" style={{ margin: 0, maxWidth: "62ch" }}>
-          {body}
-        </Text>
-      </Box>
-    </Flex>
-  );
-}
-
-function Hint({ children }) {
-  return (
-    <Flex gap="2" align="start">
-      <Box flexShrink="0" mt="1" style={{ color: "var(--gray-9)", display: "flex" }}>
-        <CheckIcon width="14" height="14" />
-      </Box>
-      <Text size="2" color="gray">
-        {children}
-      </Text>
-    </Flex>
+    <ol className="ov-steps">
+      {labels.map((label, i) => (
+        <li key={label} aria-current={i === current ? "step" : undefined} data-done={i < current}>
+          <span>{i + 1}</span>
+          {label}
+        </li>
+      ))}
+    </ol>
   );
 }

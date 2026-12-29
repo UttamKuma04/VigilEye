@@ -61,12 +61,12 @@ export default function useDictation({ interviewId, held, onPhrase }) {
       });
       if (!live()) return stream.getTracks().forEach((t) => t.stop());
       s.stream = stream;
-      stream.getAudioTracks()[0].onended = () => fail("The microphone was disconnected.");
+      stream.getAudioTracks()[0].onended = () => fail("Your microphone was unplugged");
     } catch (err) {
       return fail(
         err.name === "NotFoundError"
-          ? "No microphone was found. You can type your answer instead."
-          : "Microphone access is blocked. Allow it in your browser, or type your answer."
+          ? "We can’t find a microphone. You can type instead"
+          : "Your browser is blocking the microphone. Allow it, or type instead"
       );
     }
 
@@ -74,7 +74,7 @@ export default function useDictation({ interviewId, held, onPhrase }) {
       s.context = new AudioContext();
       await s.context.audioWorklet.addModule("/pcm-worklet.js");
     } catch {
-      return fail("This browser cannot capture audio. You can type your answer instead.");
+      return fail("This browser can’t use a microphone. You can type instead");
     }
     if (!live()) return;
 
@@ -86,7 +86,7 @@ export default function useDictation({ interviewId, held, onPhrase }) {
       `${wsBaseUrl()}/ws/interviews/${interviewId}/transcribe/?${query}`
     );
     s.socket = socket;
-    socket.onclose = () => fail("Live transcription disconnected.");
+    socket.onclose = () => fail("We stopped hearing you");
     socket.onmessage = ({ data }) => {
       const message = JSON.parse(data);
       if (message.type === "ready") {

@@ -44,7 +44,7 @@ class StartExamView(APIView):
         profile = getattr(request.user, "face_profile", None)
         if not profile or not profile.embedding:
             return Response(
-                {"detail": "Face enrollment is required before starting an exam."},
+                {"detail": "Set up your face check before you start an exam."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -61,7 +61,7 @@ class StartExamView(APIView):
                     existing.save(update_fields=["status", "started_at", "ends_at"])
                 return Response(ExamSessionSerializer(existing).data)
             return Response(
-                {"detail": "You have already completed this exam."},
+                {"detail": "You've already taken this exam."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -94,7 +94,7 @@ class SessionAnswerView(APIView):
         auto_submit_if_expired(session)
         if session.status != ExamSession.Status.ACTIVE:
             return Response(
-                {"detail": "This exam session is no longer active."},
+                {"detail": "This exam has ended."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -189,7 +189,7 @@ class ExplainEventView(APIView):
         reference = event.ended_at or event.started_at
         if timezone.now() - reference > timezone.timedelta(hours=48):
             return Response(
-                {"detail": "The 48-hour window to explain this event has passed."},
+                {"detail": "The 48 hours to explain this have passed."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 

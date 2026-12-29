@@ -1,18 +1,7 @@
-import { DesktopIcon } from "@radix-ui/react-icons";
-import {
-  Box,
-  Card,
-  Flex,
-  SegmentedControl,
-  Separator,
-  Table,
-  Text,
-  Tooltip,
-  VisuallyHidden,
-} from "@radix-ui/themes";
+import { Flex, SegmentedControl, Table, Text, Tooltip, VisuallyHidden } from "@radix-ui/themes";
 import { useEffect, useRef, useState } from "react";
-import AppShell from "../components/AppShell";
-import { EmptyPanel, LoadingRows } from "../components/PageState";
+import AppShell, { PageHeading } from "../components/AppShell";
+import { EmptyPanel, LoadingPanel } from "../components/PageState";
 import StudentRow from "../components/StudentRow";
 import { listSessions } from "../services/proctor";
 import { ProctorSocket } from "../services/websocket";
@@ -20,10 +9,10 @@ import { ProctorSocket } from "../services/websocket";
 const POLL_MS = 8000;
 const STATUS_FILTERS = [
   { value: "ALL", label: "All" },
-  { value: "ACTIVE", label: "Live" },
-  { value: "SUBMITTED", label: "Submitted" },
-  { value: "AUTO_SUBMITTED", label: "Timed out" },
-  { value: "TERMINATED", label: "Terminated" },
+  { value: "ACTIVE", label: "Taking it now" },
+  { value: "SUBMITTED", label: "Handed in" },
+  { value: "AUTO_SUBMITTED", label: "Ran out of time" },
+  { value: "TERMINATED", label: "Ended early" },
 ];
 
 export default function ProctorDashboard() {
@@ -99,152 +88,89 @@ export default function ProctorDashboard() {
   const sorted = [...rows].sort((a, b) => b.current_score - a.current_score);
 
   return (
-    <AppShell eyebrow="Proctor console" size="4" actions={<LiveIndicator live={wsConnected} />}>
-      <Flex align="baseline" justify="between" gap="3" wrap="wrap" mb="3">
-        <Text size="5" weight="bold" style={{ letterSpacing: "-0.02em" }}>
-          Live sessions
-        </Text>
-        <Text size="1" color="gray">
-          Highest suspicion first
-        </Text>
-      </Flex>
+    <AppShell size="4" actions={<LiveIndicator live={wsConnected} />}>
+      <PageHeading
+        title="Who needs a look?"
+        description="Students with the most flagged activity are at the top. Open one to see what happened."
+      />
 
-      <SummaryStrip counts={counts} />
+      <dl className="pr-panel pr-counts">
+        <Count label="Students" value={counts.total} />
+        <Count label="High" value={counts.HIGH || 0} alert />
+        <Count label="Medium" value={counts.MEDIUM || 0} alert />
+        <Count label="Normal" value={counts.NORMAL || 0} />
+        <Count label="Not connected" value={counts.disconnected} />
+      </dl>
 
-      <Flex justify="between" align="center" gap="3" mt="4" mb="2" wrap="wrap">
-        <SegmentedControl.Root value={statusFilter} onValueChange={setStatusFilter} size="1">
+      <Flex mt="5" mb="3" style={{ overflowX: "auto" }}>
+        <SegmentedControl.Root value={statusFilter} onValueChange={setStatusFilter} aria-label="Show">
           {STATUS_FILTERS.map((f) => (
             <SegmentedControl.Item key={f.value} value={f.value}>
               {f.label}
             </SegmentedControl.Item>
           ))}
         </SegmentedControl.Root>
-
-        {sessions !== null && (
-          <Text size="1" color="gray" className="vg-tnum">
-            {sorted.length} shown
-          </Text>
-        )}
       </Flex>
 
       {sessions === null ? (
-        <Card size="3">
-          <LoadingRows rows={6} columns={6} label="Loading sessions" />
-        </Card>
+        <LoadingPanel label="Loading students" />
       ) : sorted.length === 0 ? (
         <EmptyPanel
-          icon={<DesktopIcon width="20" height="20" />}
-          title="No sessions match this filter"
+          title="Nobody here"
           message={
             statusFilter === "ALL"
-              ? "Nobody is sitting an exam right now. Sessions appear here the moment a student starts."
-              : "Try the All filter to see every session."
+              ? "Students show up as soon as they start an exam."
+              : "No students match this. Choose All to see everyone."
           }
         />
       ) : (
-        <Box className="vg-console">
-          <Table.Root variant="surface" size="1">
-            <Table.Header>
-              <Table.Row>
-                <Table.ColumnHeaderCell>Student</Table.ColumnHeaderCell>
-                <Table.ColumnHeaderCell>Exam</Table.ColumnHeaderCell>
-                <Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell>
-                <Table.ColumnHeaderCell>Suspicion</Table.ColumnHeaderCell>
-                <Table.ColumnHeaderCell align="right">Peak</Table.ColumnHeaderCell>
-                <Table.ColumnHeaderCell align="right">
-                  <VisuallyHidden>Open session</VisuallyHidden>
-                </Table.ColumnHeaderCell>
-              </Table.Row>
-            </Table.Header>
-            <Table.Body>
-              {sorted.map((s) => (
-                <StudentRow key={s.id} session={s} />
-              ))}
-            </Table.Body>
-          </Table.Root>
-        </Box>
+        <Table.Root className="vg-console vg-stack">
+          <Table.Header>
+            <Table.Row>
+              <Table.ColumnHeaderCell>Student</Table.ColumnHeaderCell>
+              <Table.ColumnHeaderCell>Exam</Table.ColumnHeaderCell>
+              <Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell>
+              <Table.ColumnHeaderCell>Score now</Table.ColumnHeaderCell>
+              <Table.ColumnHeaderCell align="right">Highest</Table.ColumnHeaderCell>
+              <Table.ColumnHeaderCell>
+                <VisuallyHidden>Open</VisuallyHidden>
+              </Table.ColumnHeaderCell>
+            </Table.Row>
+          </Table.Header>
+          <Table.Body>
+            {sorted.map((s) => (
+              <StudentRow key={s.id} session={s} />
+            ))}
+          </Table.Body>
+        </Table.Root>
       )}
     </AppShell>
   );
 }
 
-/**
- * One line instead of five cards.
- *
- * A grid of equal tiles gives "0 high risk" the same weight as "4 high risk"
- * and spends a third of the first screen doing it. Here the total anchors the
- * left, the risk counts sit together so they can be compared, and a zero
- * recedes to gray — the console should look calm when it is calm.
- */
-function SummaryStrip({ counts }) {
+function Count({ label, value, alert = false }) {
   return (
-    <Card size="2">
-      <Flex align="center" gap="4" wrap="wrap">
-        <Stat label="Sessions" value={counts.total} size="6" />
-
-        <Separator orientation="vertical" size="2" />
-
-        <Stat label="Normal" value={counts.NORMAL || 0} />
-        <Stat label="Medium" value={counts.MEDIUM || 0} tone="red" />
-        <Stat label="High" value={counts.HIGH || 0} tone="red" />
-
-        <Separator orientation="vertical" size="2" />
-
-        <Stat label="Disconnected" value={counts.disconnected} />
-      </Flex>
-    </Card>
+    <div data-zero={!value} data-alert={alert}>
+      <dt>{label}</dt>
+      <dd>{value}</dd>
+    </div>
   );
 }
 
-function Stat({ label, value, tone, size = "4" }) {
-  const zero = !value;
-  return (
-    <Box>
-      <Text
-        as="div"
-        size="1"
-        color="gray"
-        style={{ textTransform: "uppercase", letterSpacing: "0.07em", fontSize: 10 }}
-      >
-        {label}
-      </Text>
-      <Text
-        as="div"
-        className="vg-stat-value vg-num"
-        data-zero={zero}
-        size={size}
-        weight="bold"
-        color={zero ? undefined : tone}
-      >
-        {value}
-      </Text>
-    </Box>
-  );
-}
-
-/**
- * Whether the console is actually live is the one thing a proctor must be
- * able to trust, so it sits in the top bar rather than inline with the data.
- */
+/** Whether this page is really live is the thing a proctor has to trust. */
 function LiveIndicator({ live }) {
   return (
     <Tooltip
-      content={
-        live
-          ? "Receiving score and connection updates in real time"
-          : "Reconnecting — the table still refreshes every few seconds"
-      }
+      content={live ? "Updates arrive as they happen" : "Reconnecting. The list still refreshes every few seconds"}
     >
       <Flex align="center" gap="2">
-        <Box
+        <span
           className="vg-pulse"
           data-live={live}
-          style={{ color: live ? "var(--jade-9)" : "var(--red-9)" }}
+          style={{ color: live ? "var(--blue)" : "var(--rust)" }}
           aria-hidden="true"
         />
-        <Text size="1" color="gray">
-          {live ? "Live" : "Reconnecting"}
-        </Text>
+        <Text weight="medium">{live ? "Live" : "Reconnecting"}</Text>
       </Flex>
     </Tooltip>
   );

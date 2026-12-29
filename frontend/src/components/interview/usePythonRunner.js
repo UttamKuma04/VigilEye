@@ -32,13 +32,13 @@ export default function usePythonRunner() {
           setState("running");
           timer = setTimeout(() => {
             discard();
-            finish("Stopped after 10 seconds. Check for an infinite loop.", true);
+            finish("Stopped after 10 seconds. Is there a loop that never ends?", true);
           }, RUN_LIMIT_MS);
           worker.current.postMessage(code);
         };
         const unavailable = () => {
           discard();
-          finish("Python could not be loaded. Check your connection; you can still submit.", true);
+          finish("Python didn’t load. Check your internet. You can still send your code.", true);
         };
 
         const isNew = !worker.current;
@@ -50,7 +50,7 @@ export default function usePythonRunner() {
         worker.current.onmessage = ({ data }) => {
           if (data.type === "ready") execute();
           else if (data.type === "unavailable") unavailable();
-          else finish(data.output || "Finished with no output. Use print() to see a result.", data.failed);
+          else finish(data.output || "It ran but printed nothing. Use print() to see a result.", data.failed);
         };
         if (!isNew) execute();
       }),

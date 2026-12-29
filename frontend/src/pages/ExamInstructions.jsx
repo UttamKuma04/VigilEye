@@ -1,28 +1,10 @@
-import {
-  CheckCircledIcon,
-  ClockIcon,
-  CrossCircledIcon,
-  DesktopIcon,
-  DotFilledIcon,
-  EnterFullScreenIcon,
-  ExclamationTriangleIcon,
-  SpeakerLoudIcon,
-  VideoIcon,
-} from "@radix-ui/react-icons";
-import {
-  Badge,
-  Box,
-  Button,
-  Callout,
-  Card,
-  Flex,
-  Separator,
-  Text,
-} from "@radix-ui/themes";
+import { CheckIcon, Cross2Icon } from "@radix-ui/react-icons";
+import { Button, Flex, Text } from "@radix-ui/themes";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import AppShell, { BackLink, PageHeading } from "../components/AppShell";
+import AppShell, { BackLink } from "../components/AppShell";
 import CameraPreview from "../components/CameraPreview";
+import PageHero from "../components/PageHero";
 import { ErrorPanel, LoadingPanel } from "../components/PageState";
 import { getExam, startExam } from "../services/exams";
 
@@ -32,21 +14,18 @@ function isSupportedBrowser() {
 }
 
 const RULES = [
-  "The timer starts the moment you press Start and cannot be paused.",
-  "Your answers save themselves as you pick them.",
-  "Stay in frame, and keep the room to yourself.",
-  "Read the questions silently — speech is flagged.",
-  "Leaving fullscreen pauses the exam behind a blocking notice until you return.",
-  "The exam submits itself when the timer reaches zero.",
+  "The clock starts when you press Start, and it can’t be paused.",
+  "Your answers save as you pick them.",
+  "Stay in view of the camera, on your own.",
+  "Read the questions in your head. Talking gets flagged.",
+  "Stay in full screen. If you leave it, the questions are hidden until you come back.",
+  "When the time runs out, your exam is handed in for you.",
 ];
 
 export default function ExamInstructions() {
   const { examId } = useParams();
   const navigate = useNavigate();
   const [exam, setExam] = useState(null);
-  // Failing to load the exam and failing to start it are different
-  // problems with different remedies, and they belong in different
-  // places: one replaces the page, the other sits by the button.
   const [loadError, setLoadError] = useState("");
   const [startError, setStartError] = useState("");
   const [starting, setStarting] = useState(false);
@@ -62,7 +41,7 @@ export default function ExamInstructions() {
   useEffect(() => {
     getExam(examId)
       .then(setExam)
-      .catch(() => setLoadError("Could not load this exam."));
+      .catch(() => setLoadError("Go back to your exams and try again."));
 
     return () => {
       stream?.getTracks().forEach((t) => t.stop());
@@ -81,7 +60,7 @@ export default function ExamInstructions() {
       setStream(media);
     } catch {
       setDeviceError(
-        "Camera and microphone permission is required to start the exam."
+        "Allow your camera and microphone in the browser, then try again."
       );
     } finally {
       setChecking(false);
@@ -104,188 +83,118 @@ export default function ExamInstructions() {
       stream?.getTracks().forEach((t) => t.stop());
       navigate(`/exam/session/${session.id}`);
     } catch (err) {
-      setStartError(err.response?.data?.detail || "Could not start the exam.");
+      setStartError(err.response?.data?.detail || "Please try again.");
       setStarting(false);
     }
   }
 
-  // Before the check runs, the camera and microphone are unknown rather
-  // than broken. Showing a red cross for "not asked yet" reads as a fault
-  // the student has to fix, which is the wrong first impression.
-  const deviceState = stream ? "known" : deviceError ? "failed" : "unknown";
-  const cameraStatus =
-    deviceState === "known" ? (cameraOk ? "pass" : "fail") : deviceState === "failed" ? "fail" : "idle";
-  const micStatus =
-    deviceState === "known" ? (micOk ? "pass" : "fail") : deviceState === "failed" ? "fail" : "idle";
+  // Until the check has run, a device is "not checked", which is not a fault.
+  const deviceStatus = (ok) => (stream ? (ok ? "pass" : "fail") : deviceError ? "fail" : "idle");
 
-  if (!exam && !loadError) {
+  if (!exam) {
     return (
-      <AppShell eyebrow="Exam briefing" size="2">
-        <LoadingPanel label="Loading exam briefing" lines={4} />
+      <AppShell size="2">
+        <BackLink to="/student">Your exams</BackLink>
+        {loadError ? (
+          <ErrorPanel title="We couldn’t open this exam" message={loadError} />
+        ) : (
+          <LoadingPanel label="Opening your exam" />
+        )}
       </AppShell>
     );
   }
 
   return (
-    <AppShell eyebrow="Exam briefing" size="2">
-      <BackLink to="/student">Back to your exams</BackLink>
+    <AppShell
+      size="2"
+      hero={
+        <PageHero size="2" title={exam.title} back={<BackLink to="/student">Your exams</BackLink>}>
+          <p>
+            {exam.description} You have {exam.duration_minutes} minutes.
+          </p>
+        </PageHero>
+      }
+    >
+      <Flex direction="column" gap="5">
+        <section className="ex-question">
+          <h2 className="ov-title" style={{ marginBottom: 16 }}>
+            Good to know
+          </h2>
+          <ul className="ov-list">
+            {RULES.map((rule) => (
+              <li key={rule}>{rule}</li>
+            ))}
+          </ul>
+        </section>
 
-      {loadError && <ErrorPanel title="Exam unavailable" message={loadError} />}
-
-      {exam && (
-        <>
-          <PageHeading
-            title={exam.title}
-            description={exam.description}
-            badge={
-              <Badge color="gray" variant="soft" size="2">
-                <ClockIcon />
-                <span className="vg-tnum">{exam.duration_minutes} min</span>
-              </Badge>
-            }
-          />
-
-          <Flex direction="column" gap="4">
-            <Card size="3">
-              <Text as="div" size="3" weight="bold" mb="3">
-                Before you begin
-              </Text>
-              <Flex direction="column" gap="2">
-                {RULES.map((rule) => (
-                  <Flex key={rule} gap="2" align="start">
-                    <Box flexShrink="0" style={{ color: "var(--gray-8)", display: "flex" }} mt="1">
-                      <DotFilledIcon />
-                    </Box>
-                    <Text size="2" color="gray">
-                      {rule}
-                    </Text>
-                  </Flex>
-                ))}
-              </Flex>
-            </Card>
-
-            <Card size="3">
-              <Flex justify="between" align="start" gap="3" mb="3" wrap="wrap">
-                <Box>
-                  <Text as="div" size="3" weight="bold">
-                    Device check
-                  </Text>
-                  <Text as="p" size="2" color="gray" style={{ margin: "2px 0 0" }}>
-                    All three have to pass before the exam will open.
-                  </Text>
-                </Box>
-                {!stream && (
-                  <Button onClick={runDeviceCheck} loading={checking} variant="solid">
-                    Run device check
-                  </Button>
-                )}
-              </Flex>
-
-              <Flex direction="column" gap="1">
-                <CheckRow
-                  icon={<DesktopIcon />}
-                  label="Chrome or Edge"
-                  status={browserOk ? "pass" : "fail"}
-                  hint={browserOk ? null : "Open this page in Chrome or Edge to continue."}
-                />
-                <CheckRow
-                  icon={<VideoIcon />}
-                  label="Camera"
-                  status={cameraStatus}
-                  hint={cameraStatus === "idle" ? "Not checked yet" : null}
-                />
-                <CheckRow
-                  icon={<SpeakerLoudIcon />}
-                  label="Microphone"
-                  status={micStatus}
-                  hint={micStatus === "idle" ? "Not checked yet" : null}
-                />
-              </Flex>
-
-              {deviceError && (
-                <Callout.Root color="red" variant="surface" size="1" mt="3">
-                  <Callout.Icon>
-                    <ExclamationTriangleIcon />
-                  </Callout.Icon>
-                  <Callout.Text>{deviceError}</Callout.Text>
-                </Callout.Root>
-              )}
-
-              {stream && (
-                <>
-                  <Separator size="4" my="4" />
-                  <Flex gap="4" wrap="wrap" align="center">
-                    <Box style={{ width: "min(100%, 16rem)" }}>
-                      <CameraPreview stream={stream} />
-                    </Box>
-                    <Text size="2" color="gray" style={{ flex: 1, minWidth: "14rem" }}>
-                      This is what your proctor will see. If you are hard to make
-                      out here, fix the lighting now rather than mid-exam.
-                    </Text>
-                  </Flex>
-                </>
-              )}
-            </Card>
-
-            <Card size="3">
-              <Flex justify="between" align="center" gap="4" wrap="wrap">
-                <Box style={{ flex: 1, minWidth: "16rem" }}>
-                  <Text as="div" size="3" weight="bold" mb="1">
-                    Ready to start?
-                  </Text>
-                  <Text as="p" size="2" color="gray" style={{ margin: 0 }}>
-                    {canStart
-                      ? `The exam opens in fullscreen and the ${exam.duration_minutes}-minute timer starts immediately.`
-                      : "Finish the device check above to unlock this."}
-                  </Text>
-                </Box>
-                <Button size="3" onClick={handleStart} disabled={!canStart} loading={starting}>
-                  <EnterFullScreenIcon /> Start exam
-                </Button>
-              </Flex>
-
-              {/* Right under the control that failed, so the cause and the
-                  consequence are read together. */}
-              {startError && (
-                <Callout.Root color="red" variant="surface" size="2" mt="3">
-                  <Callout.Icon>
-                    <ExclamationTriangleIcon />
-                  </Callout.Icon>
-                  <Callout.Text>{startError}</Callout.Text>
-                </Callout.Root>
-              )}
-            </Card>
+        <section className="ex-question">
+          <Flex justify="between" align="center" gap="4" mb="4" wrap="wrap">
+            <h2 className="ov-title" style={{ margin: 0 }}>
+              Check your camera and microphone
+            </h2>
+            {!stream && (
+              <Button size="3" onClick={runDeviceCheck} loading={checking}>
+                Check now
+              </Button>
+            )}
           </Flex>
-        </>
-      )}
+          <ul className="ex-checks">
+            <Check label="Chrome or Edge" status={browserOk ? "pass" : "fail"} fix="Open this page in Chrome or Edge" />
+            <Check label="Camera" status={deviceStatus(cameraOk)} />
+            <Check label="Microphone" status={deviceStatus(micOk)} />
+          </ul>
+          {deviceError && (
+            <div style={{ marginTop: 16 }}>
+              <ErrorPanel title="We couldn’t reach them" message={deviceError} />
+            </div>
+          )}
+          {stream && (
+            <Flex gap="5" wrap="wrap" align="center" mt="5">
+              <div style={{ width: "min(100%, 17rem)" }}>
+                <CameraPreview stream={stream} />
+              </div>
+              <Text style={{ flex: "1 1 14rem" }}>
+                This is what your proctor will see. If you’re hard to make out, turn on a light now.
+              </Text>
+            </Flex>
+          )}
+        </section>
+
+        <section className="db-practice">
+          <div>
+            <h2 className="ov-title">Ready?</h2>
+            <Text as="p">
+              {canStart
+                ? `The exam opens in full screen and your ${exam.duration_minutes} minutes start right away.`
+                : "Check your camera and microphone first."}
+            </Text>
+            {startError && (
+              <div style={{ marginTop: 16 }}>
+                <ErrorPanel title="The exam didn’t start" message={startError} />
+              </div>
+            )}
+          </div>
+          <Button size="3" onClick={handleStart} disabled={!canStart} loading={starting}>
+            Start exam
+          </Button>
+        </section>
+      </Flex>
     </AppShell>
   );
 }
 
-function CheckRow({ icon, label, status, hint }) {
-  const tone =
-    status === "pass"
-      ? { color: "var(--jade-11)", Icon: CheckCircledIcon }
-      : status === "fail"
-      ? { color: "var(--red-11)", Icon: CrossCircledIcon }
-      : { color: "var(--gray-8)", Icon: DotFilledIcon };
+const STATUS = {
+  pass: { text: "Working", icon: <CheckIcon width="20" height="20" /> },
+  fail: { text: "Not working", icon: <Cross2Icon width="18" height="18" /> },
+  idle: { text: "Not checked yet", icon: null },
+};
 
+function Check({ label, status, fix }) {
   return (
-    <Flex align="center" justify="between" gap="3" py="2">
-      <Flex align="center" gap="2" minWidth="0">
-        <Box style={{ color: "var(--gray-10)", display: "flex" }}>{icon}</Box>
-        <Text size="2" weight="medium">
-          {label}
-        </Text>
-        {hint && (
-          <Text size="1" color="gray" truncate>
-            — {hint}
-          </Text>
-        )}
-      </Flex>
-      <Box style={{ color: tone.color, display: "flex" }} flexShrink="0">
-        <tone.Icon width="18" height="18" />
-      </Box>
-    </Flex>
+    <li data-status={status}>
+      <i key={status}>{STATUS[status].icon}</i>
+      <strong>{label}</strong>
+      <span>{(status === "fail" && fix) || STATUS[status].text}</span>
+    </li>
   );
 }

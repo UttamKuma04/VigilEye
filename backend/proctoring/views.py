@@ -127,8 +127,8 @@ class ExamAnalyticsView(APIView):
             "difficulty": difficulty_report["difficulty"],
             "hard_questions": difficulty_report["hard_questions"],
             "flagged_students": difficulty_report["flagged_students"],
-            "note": "Indicators for human review — not proof of misconduct. "
-                    "Pair analysis is more meaningful with more students and questions.",
+            "note": "These are hints for a person to follow up, not proof that anyone cheated. "
+                    "Matches mean more when there are more students and questions.",
         })
 
 

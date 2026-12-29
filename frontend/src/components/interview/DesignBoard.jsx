@@ -1,4 +1,3 @@
-import { PlusIcon, TrashIcon } from "@radix-ui/react-icons";
 import { Box, Button, Flex, Text, TextArea, TextField } from "@radix-ui/themes";
 import {
   addEdge,
@@ -27,6 +26,7 @@ const COMPONENTS = {
 };
 const SIDES = [Position.Top, Position.Right, Position.Bottom, Position.Left];
 const MAX_NODES = 60;
+const ARROW = { type: MarkerType.ArrowClosed, width: 24, height: 24 };
 
 function ComponentNode({ data }) {
   return (
@@ -57,7 +57,7 @@ function toFlow(value) {
       sourceHandle: e.sourceHandle,
       targetHandle: e.targetHandle,
       label: e.label,
-      markerEnd: { type: MarkerType.ArrowClosed },
+      markerEnd: ARROW,
     })),
   };
 }
@@ -144,13 +144,12 @@ export default function DesignBoard({ value, onChange, readOnly = false }) {
             {Object.entries(COMPONENTS).map(([type, label]) => (
               <Button
                 key={type}
-                size="1"
+                size="2"
                 variant="soft"
-                color="gray"
                 disabled={flow.nodes.length >= MAX_NODES}
                 onClick={() => add(type)}
               >
-                <PlusIcon /> {label}
+                + {label}
               </Button>
             ))}
           </Flex>
@@ -167,17 +166,17 @@ export default function DesignBoard({ value, onChange, readOnly = false }) {
                     value={(node ? node.data.label : edge.label) || ""}
                     maxLength={120}
                     onChange={(e) => rename(e.target.value)}
-                    placeholder={node ? "Name this component" : "What flows here?"}
+                    placeholder={node ? "Give it a name" : "What flows here?"}
                     aria-label={node ? "Component name" : "Connection label"}
                   />
                 </Box>
                 <Button size="2" variant="soft" color="red" onClick={remove}>
-                  <TrashIcon /> Remove
+                  Remove
                 </Button>
               </>
             ) : (
-              <Text size="1" color="gray">
-                Add components, then drag from one box's edge to another to connect them.
+              <Text>
+                Add a box, then drag from its edge to another box to connect them.
               </Text>
             )}
           </Flex>
@@ -193,7 +192,7 @@ export default function DesignBoard({ value, onChange, readOnly = false }) {
           onEdgesChange={(c) => update(({ edges }) => ({ edges: c.applyTo(edges) }))}
           onConnect={(c) =>
             update(({ edges }) => ({
-              edges: addEdge({ ...c, markerEnd: { type: MarkerType.ArrowClosed } }, edges),
+              edges: addEdge({ ...c, markerEnd: ARROW }, edges),
             }))
           }
           nodesDraggable={!readOnly}
@@ -201,15 +200,16 @@ export default function DesignBoard({ value, onChange, readOnly = false }) {
           elementsSelectable={!readOnly}
           fitView={reopened}
           fitViewOptions={{ maxZoom: 1 }}
+          minZoom={0.25}
           preventScrolling={!readOnly}
         >
-          <Background />
+          <Background gap={26} size={2.5} color="#c9d8f8" />
           <Controls showInteractive={false} />
         </ReactFlow>
       </Box>
       {(!readOnly || notes) && (
         <Box className="iv-notes">
-          <Text as="label" htmlFor="design-notes" size="1" weight="medium" color="gray">
+          <Text as="label" htmlFor="design-notes" weight="medium">
             Notes
           </Text>
           <TextArea
@@ -221,7 +221,7 @@ export default function DesignBoard({ value, onChange, readOnly = false }) {
             readOnly={readOnly}
             value={notes}
             onChange={(e) => onChange((current) => ({ ...current, notes: e.target.value }))}
-            placeholder="Fields, estimates, assumptions, trade-offs"
+            placeholder="Rough numbers, assumptions, anything that didn’t fit in a box"
           />
         </Box>
       )}

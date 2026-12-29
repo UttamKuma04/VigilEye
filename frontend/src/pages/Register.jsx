@@ -1,23 +1,9 @@
-import {
-  EnvelopeClosedIcon,
-  ExclamationTriangleIcon,
-  IdCardIcon,
-  LockClosedIcon,
-  PersonIcon,
-} from "@radix-ui/react-icons";
-import {
-  Box,
-  Button,
-  Callout,
-  Card,
-  Flex,
-  Select,
-  Text,
-  TextField,
-} from "@radix-ui/themes";
+import { Button, Flex, Select, Text } from "@radix-ui/themes";
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { FocusLayout } from "../components/AppShell";
+import Field, { FieldLabel } from "../components/Field";
+import { ErrorPanel } from "../components/PageState";
 import { useAuth } from "../context/AuthContext";
 import { describeApiError } from "../services/api";
 import { MonitoringNote } from "./Login";
@@ -25,6 +11,9 @@ import { MonitoringNote } from "./Login";
 export default function Register() {
   const { register } = useAuth();
   const navigate = useNavigate();
+  // Set by the landing page for people who came to practise interviews,
+  // which need no face check. Everyone else sets theirs up first.
+  const { state } = useLocation();
   const [form, setForm] = useState({
     username: "",
     email: "",
@@ -32,17 +21,11 @@ export default function Register() {
     password: "",
     role: "STUDENT",
   });
+  const [hiding, setHiding] = useState(false); // eyes shut while a password is typed
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  function update(field) {
-    return (e) => setForm({ ...form, [field]: e.target.value });
-  }
-
-  // Radix Select hands back the value directly rather than an event.
-  function updateValue(field) {
-    return (value) => setForm({ ...form, [field]: value });
-  }
+  const update = (field) => (value) => setForm({ ...form, [field]: value });
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -50,144 +33,87 @@ export default function Register() {
     setSubmitting(true);
     try {
       const user = await register(form);
-      navigate(user.role === "PROCTOR" ? "/proctor" : "/enroll-face");
+      navigate(user.role === "PROCTOR" ? "/proctor" : state?.next || "/enroll-face");
     } catch (err) {
-      setError(describeApiError(err, "Registration failed."));
+      setError(describeApiError(err, "Please check the details and try again."));
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <FocusLayout width="440px" footer={<MonitoringNote />}>
-      <Card size="4" style={{ width: "100%" }}>
-        <form onSubmit={handleSubmit}>
-          <Flex direction="column" gap="4">
-            <Box>
-              <Text as="div" size="5" weight="bold" style={{ letterSpacing: "-0.02em" }}>
-                Create your account
-              </Text>
-              <Text as="p" size="2" color="gray" style={{ margin: "4px 0 0" }}>
-                Students set up a face check next; it takes about a minute.
-              </Text>
-            </Box>
-
-            {error && (
-              <Callout.Root color="red" variant="surface" size="1">
-                <Callout.Icon>
-                  <ExclamationTriangleIcon />
-                </Callout.Icon>
-                <Callout.Text>{error}</Callout.Text>
-              </Callout.Root>
-            )}
-
-            <Field id="full_name" label="Full name">
-              <TextField.Root
-                id="full_name"
-                size="3"
-                value={form.full_name}
-                onChange={update("full_name")}
-                required
-                autoComplete="name"
-                placeholder="As it appears on your student record"
-              >
-                <TextField.Slot>
-                  <IdCardIcon />
-                </TextField.Slot>
-              </TextField.Root>
-            </Field>
-
-            <Field id="username" label="Username">
-              <TextField.Root
-                id="username"
-                size="3"
-                value={form.username}
-                onChange={update("username")}
-                required
-                autoComplete="username"
-                placeholder="your.username"
-              >
-                <TextField.Slot>
-                  <PersonIcon />
-                </TextField.Slot>
-              </TextField.Root>
-            </Field>
-
-            <Field id="email" label="Email">
-              <TextField.Root
-                id="email"
-                size="3"
-                type="email"
-                value={form.email}
-                onChange={update("email")}
-                required
-                autoComplete="email"
-                placeholder="you@university.edu"
-              >
-                <TextField.Slot>
-                  <EnvelopeClosedIcon />
-                </TextField.Slot>
-              </TextField.Root>
-            </Field>
-
-            <Field id="password" label="Password">
-              <TextField.Root
-                id="password"
-                size="3"
-                type="password"
-                value={form.password}
-                onChange={update("password")}
-                required
-                autoComplete="new-password"
-                placeholder="At least 8 characters"
-              >
-                <TextField.Slot>
-                  <LockClosedIcon />
-                </TextField.Slot>
-              </TextField.Root>
-            </Field>
-
-            <Field id="role" label="I am a">
-              <Select.Root size="3" value={form.role} onValueChange={updateValue("role")}>
-                <Select.Trigger id="role" style={{ width: "100%" }} />
-                <Select.Content position="popper">
-                  <Select.Item value="STUDENT">Student — sitting exams</Select.Item>
-                  <Select.Item value="PROCTOR">Proctor — reviewing exams</Select.Item>
-                </Select.Content>
-              </Select.Root>
-            </Field>
-
-            <Button type="submit" size="3" loading={submitting} mt="1">
-              Create account
-            </Button>
-
-            <Text size="2" color="gray" align="center">
-              Already have an account?{" "}
-              <Link to="/login" style={{ color: "var(--accent-11)", fontWeight: 500 }}>
-                Sign in
-              </Link>
+    <FocusLayout
+      line={state?.next ? "Let’s get you talking." : "Nice to meet you."}
+      mood={hiding ? "happy" : "rest"}
+      footer={<MonitoringNote />}
+    >
+      <form onSubmit={handleSubmit}>
+        <Flex direction="column" gap="4">
+          <div>
+            <h1 className="ov-title" data-size="l">
+              Create your account
+            </h1>
+            <Text as="p" style={{ margin: "8px 0 0" }}>
+              {state?.next
+                ? "Then you can go straight to your first interview."
+                : "If you’re a student, you’ll set up a face check next. It takes about a minute."}
             </Text>
-          </Flex>
-        </form>
-      </Card>
+          </div>
+          {error && <ErrorPanel title="That didn’t work" message={error} />}
+          <Field
+            id="full_name"
+            label="Full name"
+            value={form.full_name}
+            onChange={update("full_name")}
+            autoComplete="name"
+          />
+          <Field
+            id="username"
+            label="Username"
+            value={form.username}
+            onChange={update("username")}
+            autoComplete="username"
+          />
+          <Field
+            id="email"
+            label="Email"
+            type="email"
+            value={form.email}
+            onChange={update("email")}
+            autoComplete="email"
+          />
+          <Field
+            id="password"
+            label="Password"
+            type="password"
+            value={form.password}
+            onChange={update("password")}
+            onFocus={() => setHiding(true)}
+            onBlur={() => setHiding(false)}
+            autoComplete="new-password"
+            placeholder="At least 8 characters"
+          />
+          <div>
+            <FieldLabel htmlFor="role">I’m a</FieldLabel>
+            <Select.Root size="3" value={form.role} onValueChange={update("role")}>
+              <Select.Trigger id="role" style={{ width: "100%" }} />
+              <Select.Content position="popper">
+                <Select.Item value="STUDENT">Student, here to practise or take exams</Select.Item>
+                <Select.Item value="PROCTOR">Proctor, here to look after exams</Select.Item>
+              </Select.Content>
+            </Select.Root>
+          </div>
+          <Button type="submit" size="3" loading={submitting} mt="2">
+            Create account
+          </Button>
+          <Text>
+            Already have an account?{" "}
+            <Link to="/login" state={state} className="ov-link">
+              Sign in
+            </Link>
+          </Text>
+        </Flex>
+      </form>
     </FocusLayout>
-  );
-}
-
-/** Label + control, so every field in the form is spaced identically. */
-function Field({ id, label, children }) {
-  return (
-    <Box>
-      <Text
-        as="label"
-        htmlFor={id}
-        size="2"
-        weight="medium"
-        style={{ display: "block", marginBottom: 6 }}
-      >
-        {label}
-      </Text>
-      {children}
-    </Box>
   );
 }

@@ -58,9 +58,7 @@ export default function EvidenceStrip({ frames = [], label, startedAt }) {
 
   if (frames.length === 0) {
     return (
-      <Text size="1" color="gray">
-        —
-      </Text>
+      <Text color="gray">None</Text>
     );
   }
 
@@ -73,13 +71,12 @@ export default function EvidenceStrip({ frames = [], label, startedAt }) {
         type="button"
         className="vg-evidence"
         onClick={() => setOpen(true)}
-        aria-label={`Open ${frames.length} evidence frames at full size`}
-        style={{ border: "none", padding: 0, cursor: "zoom-in", display: "block" }}
+        aria-label={`Open ${frames.length} pictures: ${label}`}
       >
         {url ? (
           <img
             src={url}
-            alt={`Evidence frame ${index + 1} of ${frames.length}`}
+            alt={`Picture ${index + 1} of ${frames.length}`}
             className="vg-evidence-frame"
           />
         ) : (

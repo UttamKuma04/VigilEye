@@ -7,6 +7,7 @@ import ChatPanel from "../components/interview/ChatPanel";
 import CodeWorkspace from "../components/interview/CodeWorkspace";
 import Composer from "../components/interview/Composer";
 import DesignBoard from "../components/interview/DesignBoard";
+import Stage from "../components/interview/Stage";
 import useVoice from "../components/interview/useVoice";
 import { ErrorPanel, LoadingPanel } from "../components/PageState";
 import { describeApiError } from "../services/api";
@@ -136,7 +137,7 @@ export default function InterviewRoom() {
         if (navigator.userActivation?.hasBeenActive ?? route?.fresh) begin(data.messages);
       })
       .catch((err) => {
-        if (current) setLoadError(describeApiError(err, "Could not open this interview."));
+        if (current) setLoadError(describeApiError(err, "Go back to your interviews and try again."));
       });
     return () => {
       current = false;
@@ -192,7 +193,7 @@ export default function InterviewRoom() {
     if (leftover) appendPhrase(leftover);
     const answer = { ...draft.current, text: draft.current.text.trim() };
     setPending({
-      text: answer.text || "Submitted my work without comment.",
+      text: answer.text || "Here’s my work.",
       has_workspace: workspaceChanged,
     });
     writeText("", false);
@@ -209,7 +210,7 @@ export default function InterviewRoom() {
     } catch (err) {
       setPending(null);
       writeText(answer.text, answer.byVoice, true); // never lose what they said
-      recover(err, "Your answer was not sent.");
+      recover(err, "Your answer wasn’t sent. It’s still in the box, so try again.");
     }
   }
 
@@ -222,7 +223,7 @@ export default function InterviewRoom() {
       writeText("", false);
       showUpdate(updated);
     } catch (err) {
-      recover(err, "Could not skip the question.");
+      recover(err, "That didn’t work. Try skipping again.");
     }
   }
 
@@ -235,7 +236,7 @@ export default function InterviewRoom() {
       interview.items.forEach((i) => localStorage.removeItem(draftKey(i)));
       navigate(`/interviews/${interviewId}/report`, { replace: true });
     } catch (err) {
-      setError(describeApiError(err, "The report could not be written."));
+      setError(describeApiError(err, "We couldn’t write your report. Try again in a moment."));
       setBusy(null);
     }
   }
@@ -251,7 +252,7 @@ export default function InterviewRoom() {
     return (
       <AppShell size="2">
         {loadError ? (
-          <ErrorPanel title="Interview unavailable" message={loadError} />
+          <ErrorPanel title="We couldn’t open this interview" message={loadError} />
         ) : (
           <LoadingPanel label="Opening your interview" />
         )}
@@ -261,26 +262,34 @@ export default function InterviewRoom() {
 
   const workspaceReady = hasWorkspace && item && workspace?.itemId === item.id;
   const thinking = {
-    answer: "Interviewer is thinking",
-    skip: "Moving on",
-    report: "Writing your report. This takes a few seconds.",
+    answer: "",
+    skip: "Finding the next one",
+    report: "Writing your report. Give me a few seconds.",
   }[busy];
+  const mood = busy
+    ? "think"
+    : speakingId !== null
+      ? "talk"
+      : !item
+        ? "happy"
+        : voice.listening
+          ? "listen"
+          : "rest";
   const title = `${KINDS[interview.kind]}, ${DIFFICULTIES[interview.difficulty].toLowerCase()}`;
 
   return (
     <AppShell
       fill
       showIdentity={false}
-      eyebrow={title}
+      title={title}
       actions={
         <>
-          <Tooltip content={voiceOn ? "Mute the interviewer" : "Unmute the interviewer"}>
+          <Tooltip content={voiceOn ? "Turn off the voice" : "Turn on the voice"}>
             <IconButton
               variant="soft"
-              color="gray"
               onClick={toggleVoice}
               aria-pressed={!voiceOn}
-              aria-label="Mute the interviewer"
+              aria-label="Turn off the interviewer’s voice"
             >
               {voiceOn ? <SpeakerLoudIcon /> : <SpeakerOffIcon />}
             </IconButton>
@@ -297,22 +306,29 @@ export default function InterviewRoom() {
             <DesignBoard key={item.id} value={workspace.value} onChange={changeWorkspace} />
           ))}
 
+        <Stage
+          mood={mood}
+          number={item ? item.order + 1 : interview.items.length}
+          total={interview.question_count}
+          topic={item?.topic_label}
+          compact={Boolean(workspaceReady)}
+        />
+
         <Flex direction="column" className="iv-side">
-          <Progress interview={interview} item={item} />
           <ChatPanel
             messages={interview.messages}
             pending={pending}
-            thinking={thinking}
+            thinking={thinking !== undefined && (thinking || " ")}
             speakingId={speakingId}
             onSpeak={(id) => speak([id])}
             onStop={stopSpeaking}
           >
             {(error || voice.speakerNotice || !assessed) && (
-              <Callout.Root size="1" color={error ? "red" : "gray"} role={error ? "alert" : "status"}>
+              <Callout.Root size="1" color={error ? "red" : undefined} role={error ? "alert" : "status"}>
                 <Callout.Text>
                   {error ||
                     (!assessed
-                      ? "The AI interviewer could not be reached, so there was no follow-up. Your answer is saved and will be assessed in the report."
+                      ? "OvynAI couldn’t be reached just now, so you didn’t get a follow-up. Your answer is saved and will be in your report."
                       : voice.speakerNotice)}
                 </Callout.Text>
               </Callout.Root>
@@ -321,11 +337,11 @@ export default function InterviewRoom() {
 
           {item && !begun ? (
             <Flex className="iv-composer" direction="column" align="center" gap="3">
-              <Text size="2" color="gray" align="center">
-                The interviewer will repeat the question, then your microphone turns on.
+              <Text align="center">
+                OvynAI will say the question again, then it’s your turn.
               </Text>
               <Button size="3" onClick={() => begin(interview.messages)}>
-                Continue interview
+                Carry on
               </Button>
             </Flex>
           ) : item ? (
@@ -336,14 +352,14 @@ export default function InterviewRoom() {
               autoSend={autoSend}
               canSend={Boolean(text.trim() || voice.interim || workspaceChanged)}
               busy={busy !== null}
-              sendLabel={workspaceChanged ? "Send with work" : "Send answer"}
+              sendLabel={workspaceChanged ? "Send with my work" : "Send answer"}
               onSend={() => handleSend()}
               onSkip={handleSkip}
             />
           ) : (
             busy !== "report" && (
               <Flex className="iv-composer" justify="center">
-                <Button onClick={finish}>Get my report</Button>
+                <Button size="3" className="ov-go" onClick={finish}>Get my report</Button>
               </Flex>
             )
           )}
@@ -353,44 +369,29 @@ export default function InterviewRoom() {
   );
 }
 
-function Progress({ interview, item }) {
-  const number = item ? item.order + 1 : interview.items.length;
-  return (
-    <Flex align="center" justify="between" gap="3" className="iv-progress">
-      <Text size="2" weight="medium" className="vg-tnum">
-        Question {number} of {interview.question_count}
-      </Text>
-      {item && (
-        <Text size="1" color="gray" truncate>
-          {item.topic_label}
-        </Text>
-      )}
-    </Flex>
-  );
-}
-
 function EndButton({ onEnd, disabled }) {
   return (
     <AlertDialog.Root>
       <AlertDialog.Trigger>
-        <Button variant="soft" color="red" disabled={disabled}>
+        <Button variant="soft" disabled={disabled}>
           End interview
         </Button>
       </AlertDialog.Trigger>
       <AlertDialog.Content maxWidth="420px">
-        <AlertDialog.Title>End the interview now?</AlertDialog.Title>
-        <AlertDialog.Description size="2">
-          You will get a report on the questions you answered. You cannot come back to the rest.
+        <AlertDialog.Title>Stop here?</AlertDialog.Title>
+        <AlertDialog.Description size="3">
+          You’ll get a report on what you’ve answered so far. You can’t come back to the other
+          questions.
         </AlertDialog.Description>
-        <Flex gap="3" mt="4" justify="end">
+        <Flex gap="3" mt="5" justify="end" wrap="wrap-reverse">
           <AlertDialog.Cancel>
-            <Button variant="soft" color="gray">
+            <Button size="3" variant="soft">
               Keep going
             </Button>
           </AlertDialog.Cancel>
           <AlertDialog.Action>
-            <Button color="red" onClick={onEnd}>
-              End and get report
+            <Button size="3" onClick={onEnd}>
+              Stop and get my report
             </Button>
           </AlertDialog.Action>
         </Flex>

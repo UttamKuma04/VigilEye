@@ -1,7 +1,7 @@
 import { python } from "@codemirror/lang-python";
 import { sql } from "@codemirror/lang-sql";
 import { PlayIcon } from "@radix-ui/react-icons";
-import { Badge, Button, Flex, Text } from "@radix-ui/themes";
+import { Button, Flex, Text } from "@radix-ui/themes";
 import CodeMirror from "@uiw/react-codemirror";
 import { useState } from "react";
 import usePythonRunner from "./usePythonRunner";
@@ -24,16 +24,16 @@ export default function CodeWorkspace({ item, value, onChange, readOnly = false 
   return (
     <Flex direction="column" className="iv-work">
       <Flex align="center" justify="between" gap="3" className="iv-work-bar">
-        <Badge color="gray">{LANGUAGE_LABELS[item.language]}</Badge>
+        <Text weight="medium">{LANGUAGE_LABELS[item.language]}</Text>
         {!readOnly &&
           (item.runnable ? (
-            <Button size="1" variant="soft" onClick={handleRun} disabled={state !== "idle"}>
+            <Button onClick={handleRun} disabled={state !== "idle"}>
               <PlayIcon />
-              {{ idle: "Run", loading: "Loading Python…", running: "Running…" }[state]}
+              {{ idle: "Run", loading: "Getting Python ready…", running: "Running…" }[state]}
             </Button>
           ) : (
-            <Text size="1" color="gray">
-              The interviewer reads this one; it cannot be run here.
+            <Text color="gray">
+              This one can’t run here. OvynAI will read it.
             </Text>
           ))}
       </Flex>
