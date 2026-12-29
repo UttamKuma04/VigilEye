@@ -1,7 +1,7 @@
 import { Button, Checkbox, Flex, Text } from "@radix-ui/themes";
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import AppShell, { PageHeading } from "../components/AppShell";
+import { useLocation, useNavigate } from "react-router-dom";
+import AppShell, { BackLink, PageHeading } from "../components/AppShell";
 import { ErrorPanel } from "../components/PageState";
 import SlideDeck from "../components/SlideDeck";
 import { enrollFace } from "../services/face";
@@ -11,6 +11,7 @@ const CAPTURE_INTERVAL_MS = 1000;
 
 export default function FaceEnrollment() {
   const navigate = useNavigate();
+  const { state } = useLocation(); // the exam that asked for this
   const videoRef = useRef(null);
   const streamRef = useRef(null);
 
@@ -86,7 +87,7 @@ export default function FaceEnrollment() {
       setSubmitting(true);
       await enrollFace(blobs);
       streamRef.current?.getTracks().forEach((t) => t.stop());
-      navigate("/student");
+      navigate(state?.next || "/student", { replace: true });
     } catch (err) {
       setError(
         err.response?.data?.detail ||
@@ -103,9 +104,10 @@ export default function FaceEnrollment() {
 
   return (
     <AppShell size="2">
+      <BackLink to="/student">Your exams</BackLink>
       <PageHeading
         title="Set up your face check"
-        description="You do this once. We use it to check that it’s really you taking each exam."
+        description="You do this once, before your first exam. We use it to check that it’s really you taking each one."
       />
 
       <Steps current={step} labels={["Read this", "Camera", "Three pictures"]} />

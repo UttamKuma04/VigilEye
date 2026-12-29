@@ -17,8 +17,8 @@ This is a working prototype. The screenshots below are the real interface, fille
 
 ### For students
 
-1. Register, give consent and enrol your face with three quick photos.
-2. Pick an exam. The app checks your browser, camera and microphone before it lets you start.
+1. Create an account. Nothing asks for your camera yet.
+2. Open an exam. The first time, you give consent and set up a face check with three quick photos. Then the app checks your browser, camera and microphone before it lets you start.
 3. Answer in fullscreen. Answers save as you choose them, and the exam submits itself when time runs out.
 4. See your result and a list of anything that was flagged. You can add your own explanation to each flag.
 

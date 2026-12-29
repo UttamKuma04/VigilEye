@@ -11,8 +11,7 @@ import { MonitoringNote } from "./Login";
 export default function Register() {
   const { register } = useAuth();
   const navigate = useNavigate();
-  // Set by the landing page for people who came to practise interviews,
-  // which need no face check. Everyone else sets theirs up first.
+  // Where they were heading, such as the interviews from the landing page.
   const { state } = useLocation();
   const [form, setForm] = useState({
     username: "",
@@ -33,7 +32,7 @@ export default function Register() {
     setSubmitting(true);
     try {
       const user = await register(form);
-      navigate(user.role === "PROCTOR" ? "/proctor" : state?.next || "/enroll-face");
+      navigate(user.role === "PROCTOR" ? "/proctor" : state?.next || "/student");
     } catch (err) {
       setError(describeApiError(err, "Please check the details and try again."));
     } finally {
@@ -56,7 +55,7 @@ export default function Register() {
             <Text as="p" style={{ margin: "8px 0 0" }}>
               {state?.next
                 ? "Then you can go straight to your first interview."
-                : "If you’re a student, you’ll set up a face check next. It takes about a minute."}
+                : "It’s the same account for practice interviews and exams."}
             </Text>
           </div>
           {error && <ErrorPanel title="That didn’t work" message={error} />}

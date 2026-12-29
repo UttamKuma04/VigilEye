@@ -1,10 +1,7 @@
 import { Link } from "react-router-dom";
 import { SPARKS } from "../logoParts";
 
-/**
- * Sign-up that goes on to the interviews. Exams need a face check first and
- * interviews do not, so someone arriving to practise should not be sent there.
- */
+/** Sign-up that goes straight on to the interviews. */
 export function CtaLink({ children }) {
   return (
     <Link className="ld-cta" to="/register" state={{ next: "/interviews" }}>

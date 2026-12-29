@@ -1,12 +1,13 @@
 import { CheckIcon, Cross2Icon } from "@radix-ui/react-icons";
 import { Button, Flex, Text } from "@radix-ui/themes";
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Navigate, useNavigate, useParams } from "react-router-dom";
 import AppShell, { BackLink } from "../components/AppShell";
 import CameraPreview from "../components/CameraPreview";
 import PageHero from "../components/PageHero";
 import { ErrorPanel, LoadingPanel } from "../components/PageState";
 import { getExam, startExam } from "../services/exams";
+import { getFaceStatus } from "../services/face";
 
 function isSupportedBrowser() {
   const ua = navigator.userAgent;
@@ -26,6 +27,7 @@ export default function ExamInstructions() {
   const { examId } = useParams();
   const navigate = useNavigate();
   const [exam, setExam] = useState(null);
+  const [enrolled, setEnrolled] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [startError, setStartError] = useState("");
   const [starting, setStarting] = useState(false);
@@ -39,8 +41,11 @@ export default function ExamInstructions() {
   const canStart = browserOk && cameraOk && micOk;
 
   useEffect(() => {
-    getExam(examId)
-      .then(setExam)
+    Promise.all([getExam(examId), getFaceStatus()])
+      .then(([data, face]) => {
+        setEnrolled(face.enrolled);
+        setExam(data);
+      })
       .catch(() => setLoadError("Go back to your exams and try again."));
 
     return () => {
@@ -102,6 +107,12 @@ export default function ExamInstructions() {
         )}
       </AppShell>
     );
+  }
+
+  // Asked for here, by the first exam someone opens, and not at sign-up:
+  // people who only practise interviews never need it.
+  if (!enrolled) {
+    return <Navigate to="/enroll-face" replace state={{ next: `/exam/${examId}/instructions` }} />;
   }
 
   return (
