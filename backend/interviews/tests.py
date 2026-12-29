@@ -301,7 +301,7 @@ class VoiceCallTests(APITestCase):
         self.assertEqual(self.client.post(self.url).status_code, 404)
 
 
-@override_settings(SARVAM_API_KEY="k", SARVAM_VOICE="shubh_en_narration", DEEPGRAM_API_KEY="d")
+@override_settings(SARVAM_API_KEY="k", SARVAM_VOICE="roopa_en_conversational", DEEPGRAM_API_KEY="d")
 class IndianVoiceTests(SimpleTestCase):
     def setUp(self):
         resting = patch("interviews.speech._sarvam_back_at", 0.0)
@@ -314,7 +314,7 @@ class IndianVoiceTests(SimpleTestCase):
             self.assertEqual(speech.synthesize("Why `select_related`?"), b"audio")
         self.assertIn("api.sarvam.ai", post.call_args.args[0])
         body = post.call_args.kwargs["json"]
-        self.assertEqual(body["speaker"], "shubh_en_narration")
+        self.assertEqual(body["speaker"], "roopa_en_conversational")
         self.assertEqual(body["text"], "Why select related?")
 
     def test_switches_to_deepgram_when_credits_run_out_then_tries_sarvam_again(self):

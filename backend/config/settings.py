@@ -217,7 +217,7 @@ DEEPGRAM_LANGUAGE = env("DEEPGRAM_LANGUAGE", default="en-IN")
 # The interviewer speaks with an Indian English voice from Sarvam when a key is
 # set (Deepgram has none), and with DEEPGRAM_VOICE otherwise or on failure.
 SARVAM_API_KEY = env("SARVAM_API_KEY", default="")
-SARVAM_VOICE = env("SARVAM_VOICE", default="shubh_en_narration")
+SARVAM_VOICE = env("SARVAM_VOICE", default="roopa_en_conversational")
 
 # Optional live voice call (`manage.py interview_agent`). Without it, or once
 # LiveKit's free minutes run out, interviews use the push-to-talk voice path.
