@@ -8,6 +8,11 @@ export const KINDS = {
 
 export const DIFFICULTIES = { EASY: "Easy", MEDIUM: "Medium", HARD: "Hard" };
 
+/** "Backend Developer at Acme", or whichever half they gave. */
+export function jobName({ job_title, company }) {
+  return job_title && company ? `${job_title} at ${company}` : job_title || company || "";
+}
+
 const url = (id, action = "") => `/interviews/${id}/${action}`;
 
 export async function getInterviewOptions() {

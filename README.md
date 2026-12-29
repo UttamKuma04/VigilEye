@@ -58,7 +58,7 @@ The rules are plain Python you can read and change: [`scoring.py`](backend/proct
 
 ## AI mock interviews
 
-Choose theory, coding or system design, then a difficulty, the topics and the number of questions. Questions come at random from a [bank of 464](backend/interviews/question_bank.md) on Python, Django, Django REST Framework, SQL and general backend.
+OvynAI first asks if you have a job in mind. If you do, add the job title, the company and the job description, and it writes questions about that job, using ones from its question bank where they fit. Then choose theory, coding or system design, a difficulty and the number of questions. Without a job you also choose the topics, and questions are picked at random from the [bank of 464](backend/interviews/question_bank.md) on Python, Django, Django REST Framework, SQL and general backend.
 
 ![Interview setup page](.github/screenshots/interview-setup.webp)
 
@@ -223,7 +223,7 @@ Add `--profile voice` after `docker compose` to run the voice agent as well. Cad
 - **No audio is saved.** Exams keep only what was detected, and interviews keep only the text.
 - **Exam pictures are limited.** The server keeps the latest camera picture and the frames around each flag. Only proctors can open them.
 - **Flag pictures are deleted after 30 days.** The `cleanup` service in the Docker setup does this every day. Change the period with `EVIDENCE_RETENTION_DAYS`. Without Docker, schedule `python manage.py purge_evidence` yourself; add `--dry-run` to only count the pictures.
-- **Interviews use outside services.** Your voice goes to Deepgram, through LiveKit if it is on. Your answers go to OpenAI or Groq, and the interviewer's lines go to Sarvam or Deepgram to be spoken.
+- **Interviews use outside services.** Your voice goes to Deepgram, through LiveKit if it is on. Your answers, and the job description if you add one, go to OpenAI or Groq, and the interviewer's lines go to Sarvam or Deepgram to be spoken.
 
 ## Limits
 

@@ -6,6 +6,7 @@ nothing else (a skip, an early finish) happened to the interview meanwhile.
 """
 
 import logging
+import random
 from concurrent.futures import ThreadPoolExecutor
 
 from django.conf import settings
@@ -20,6 +21,9 @@ logger = logging.getLogger(__name__)
 MAX_FOLLOW_UPS = 2
 MAX_CLARIFICATIONS = 3
 LLM_WORKERS = 5
+BANK_SHARE = 0.4  # of a job interview, when the bank suits the job
+MAX_ASKED_BEFORE = 30
+MAX_QUESTION_LENGTH = 400
 
 Item = InterviewItem.Status
 Msg = InterviewMessage
@@ -33,7 +37,10 @@ class Conflict(Exception):
 
 
 def _fallback_brief(question):
-    language = "sql" if question.topic == "sql" else "python"
+    if question.topic == "sql":
+        language = "sql"
+    else:
+        language = "python" if question.topic in bank.TOPIC_LABELS else "other"
     return {
         "statement": "",
         "example": "",
@@ -47,7 +54,7 @@ def _write_brief(question):
     try:
         return llm.ask(
             prompts.BRIEF_SYSTEM,
-            f"Type: {question.kind}\nTopic: {bank.TOPIC_LABELS[question.topic]}\n"
+            f"Type: {question.kind}\nTopic: {bank.topic_label(question.topic)}\n"
             f"Difficulty: {question.difficulty}\nEntry: {question.text}",
             "brief",
             prompts.BRIEF_SCHEMA,
@@ -71,17 +78,89 @@ def _briefs_for(questions):
     return briefs
 
 
-def start(user, kind, difficulty, topics, count):
+def _job_text(interview, with_description=True):
+    lines = [
+        interview.job_title and f"Job title: {interview.job_title}",
+        interview.company and f"Company: {interview.company}",
+        with_description and interview.job_description,
+    ]
+    text = "\n".join(line for line in lines if line)
+    return f"<job>\n{text}\n</job>\n\n" if text else ""
+
+
+def _questions_for_job(interview, count, seen):
+    """Questions about the job, written for it or taken from the bank where one fits.
+
+    Bank questions fill any gap, so the interview starts even without the model.
+    """
+    kind, difficulty = interview.kind, interview.difficulty
+    pool = bank.find(kind, difficulty, interview.topics)
+    random.shuffle(pool)
+    # Questions they have had before come last, and only if new ones run out.
+    pool.sort(key=lambda q: q.key in seen)
+    unseen = sum(q.key not in seen for q in pool)
+    if unseen >= count:
+        pool = pool[:unseen]
+
+    written_before = (
+        InterviewItem.objects.filter(interview__user=interview.user)
+        .exclude(topic__in=bank.TOPIC_LABELS)
+        .order_by("-id")
+        .values_list("question", flat=True)[:MAX_ASKED_BEFORE]
+    )
+    listing = "\n".join(f"{n}. [{bank.topic_label(q.topic)}] {q.text}" for n, q in enumerate(pool))
+    try:
+        reply = llm.ask(
+            prompts.JOB_QUESTIONS_SYSTEM,
+            f"{_job_text(interview)}Type: {interview.get_kind_display()}\n"
+            f"Difficulty: {interview.get_difficulty_display()}\nQuestions needed: {count}\n"
+            f"From the bank: {round(count * BANK_SHARE)}\n\n"
+            f"Asked before:\n{chr(10).join(written_before) or 'nothing'}\n\nBank:\n{listing}",
+            "job_questions",
+            prompts.JOB_QUESTIONS_SCHEMA,
+            model=settings.INTERVIEW_REPORT_MODEL,
+            timeout=30,
+        )["questions"]
+    except llm.LLMUnavailable:
+        reply = []
+
+    chosen = {}
+    for entry in reply:
+        number, text = entry["bank_number"], entry["question"].strip()
+        if 0 <= number < len(pool):
+            question = pool[number]
+        elif 0 < len(text) <= MAX_QUESTION_LENGTH:
+            skill = entry["skill"].strip()[:40] or "This job"
+            question = bank.written(text, skill, kind, difficulty)
+        else:
+            continue
+        chosen.setdefault(question.key, question)
+    for question in pool:
+        chosen.setdefault(question.key, question)
+    return list(chosen.values())[:count]
+
+
+def start(user, kind, difficulty, topics, count, job_title="", company="", job_description=""):
     seen = set(
         InterviewItem.objects.filter(interview__user=user).values_list("question_key", flat=True)
     )
-    questions = bank.pick(kind, difficulty, topics, count, seen)
+    interview = Interview(
+        user=user,
+        kind=kind,
+        difficulty=difficulty,
+        topics=topics,
+        job_title=job_title,
+        company=company,
+        job_description=job_description,
+    )
+    if job_title or job_description:
+        questions = _questions_for_job(interview, count, seen)
+    else:
+        questions = bank.pick(kind, difficulty, topics, count, seen)
     briefs = {} if kind == bank.THEORY else _briefs_for(questions)
 
     with transaction.atomic():
-        interview = Interview.objects.create(
-            user=user, kind=kind, difficulty=difficulty, topics=topics
-        )
+        interview.save()
         InterviewItem.objects.bulk_create(
             InterviewItem(
                 interview=interview,
@@ -149,7 +228,7 @@ def _exchange(item):
 def _context(item):
     interview = item.interview
     text = (
-        f"Type: {interview.get_kind_display()}\nTopic: {bank.TOPIC_LABELS[item.topic]}\n"
+        f"Type: {interview.get_kind_display()}\nTopic: {bank.topic_label(item.topic)}\n"
         f"Difficulty: {interview.get_difficulty_display()}\n\nExchange so far:\n{_exchange(item)}"
     )
     if work := workspaces.as_text(item.workspace):
@@ -182,7 +261,7 @@ def answer(interview, text, workspace, by_voice, last_message_id):
     try:
         turn = llm.ask(
             prompts.TURN_SYSTEM,
-            f"{_context(item)}\n\nFollow-ups left: {left}\n"
+            f"{_job_text(interview, with_description=False)}{_context(item)}\n\nFollow-ups left: {left}\n"
             f"Clarifications left: {MAX_CLARIFICATIONS - item.clarifications}",
             "turn",
             prompts.TURN_SCHEMA,
@@ -315,7 +394,7 @@ def write_report(interview):
     if any(i.status == Item.ANSWERED for i in items):
         report = llm.ask(
             prompts.SUMMARY_SYSTEM,
-            f"Interview: {interview.get_kind_display()}, {interview.get_difficulty_display()}\n\n"
+            f"{_job_text(interview)}Interview: {interview.get_kind_display()}, {interview.get_difficulty_display()}\n\n"
             + "\n\n".join(_assessment_text(i) for i in items),
             "summary",
             prompts.SUMMARY_SCHEMA,

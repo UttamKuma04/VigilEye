@@ -24,13 +24,15 @@ BRIEF = {
     "language": "python",
     "runnable": True,
 }
+JOB_FIELDS = ("bank_number", "skill", "question")
 
 
 class FakeLLM:
     """Stands in for llm.ask; `turns` are the assessments to hand out in order."""
 
-    def __init__(self, *turns, score=8):
+    def __init__(self, *turns, score=8, questions=()):
         self.turns = list(turns)
+        self.questions = questions
         self.score = score
         self.calls = []
 
@@ -43,6 +45,8 @@ class FakeLLM:
             return {"assessment": assessment, "reply": f"reply to {assessment}"}
         if name == "brief":
             return dict(BRIEF)
+        if name == "job_questions":
+            return {"questions": [dict(zip(JOB_FIELDS, q)) for q in self.questions]}
         if name == "evaluation":
             return {"score": self.score, "went_well": ["a"], "missing": ["b"], "model_answer": "m"}
         return {"summary": "s", "strengths": [], "improvements": []}
@@ -216,6 +220,87 @@ class InterviewApiTests(APITestCase):
                 format="json",
             )
         self.assertEqual(len(fake.calls), everything)
+
+    JOB = {
+        "job_title": "Backend Developer",
+        "company": "Acme",
+        "job_description": "You will own our Celery queues.",
+    }
+
+    def start_for_job(self, count=2, **extra):
+        payload = {"kind": "THEORY", "difficulty": "EASY", "count": count, **self.JOB, **extra}
+        return self.client.post("/api/interviews/", payload, format="json")
+
+    def asked(self, response):
+        return list(
+            InterviewItem.objects.filter(interview=response.data["id"]).values_list(
+                "question", flat=True
+            )
+        )
+
+    def test_job_questions_are_written_or_taken_from_the_bank(self):
+        fake = self.use(
+            FakeLLM(
+                questions=[
+                    (-1, "Celery", "How do you make a Celery task safe to run twice?"),
+                    (0, "Python", ""),
+                    # None of these may reach the interview.
+                    (0, "Python", ""),
+                    (9999, "Python", ""),
+                    (-1, "Celery", "  "),
+                    (-1, "Celery", "x" * 5000),
+                ]
+            )
+        )
+        response = self.start_for_job(count=3)
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data["job_title"], "Backend Developer")
+        self.assertNotIn("job_description", response.data)
+        self.assertEqual(response.data["items"][0]["topic_label"], "Celery")
+
+        asked = self.asked(response)
+        in_bank = {q.text for q in bank.find("THEORY", "EASY")}
+        self.assertEqual(asked[0], "How do you make a Celery task safe to run twice?")
+        self.assertLessEqual(set(asked[1:]), in_bank)  # the last one fills the gap
+        self.assertEqual(len(set(asked)), 3)
+
+        prompt = dict(fake.calls)["job_questions"]
+        self.assertIn("own our Celery queues", prompt)
+        self.assertIn("Asked before:\nnothing", prompt)
+        self.start_for_job()
+        self.assertIn("Asked before:\nHow do you make a Celery", dict(fake.calls)["job_questions"])
+
+    def test_job_coding_question_gets_a_brief(self):
+        self.use(FakeLLM(questions=[(-1, "React hooks", "Write a hook that debounces a value.")]))
+        data = self.start_for_job(kind="CODING", count=1).data
+        self.assertEqual(data["items"][0]["starter_code"], BRIEF["starter_code"])
+        self.assertIn("debounces a value.\n\nBuild it.", data["messages"][0]["text"])
+
+    def test_job_interview_still_starts_without_the_model(self):
+        with patch("interviews.engine.llm.ask", side_effect=llm.LLMUnavailable):
+            first, second = self.start_for_job(count=10), self.start_for_job(count=10)
+        self.assertEqual(len(set(self.asked(first))), 10)
+        # New bank questions are used up before any comes back.
+        self.assertFalse(set(self.asked(first)) & set(self.asked(second)))
+
+    def test_no_job_means_no_model_call(self):
+        fake = self.use(FakeLLM())
+        self.start()
+        self.assertEqual(fake.calls, [])
+
+    def test_job_reaches_the_follow_ups_and_the_report(self):
+        fake = self.use(FakeLLM("correct"))
+        data = self.answer(self.start_for_job().data).data
+        report = self.client.post(f"/api/interviews/{data['id']}/finish/").data
+        calls = dict(fake.calls)
+        self.assertIn("Job title: Backend Developer", calls["turn"])
+        self.assertNotIn("Celery", calls["turn"])  # the full advert is not resent every turn
+        self.assertNotIn("<job>", calls["evaluation"])  # a job must not move the marks
+        self.assertIn("Celery", calls["summary"])
+        self.assertEqual(report["job_description"], self.JOB["job_description"])
+
+    def test_overlong_job_description_is_refused(self):
+        self.assertEqual(self.start_for_job(job_description="x" * 10_001).status_code, 400)
 
     def test_report_scores_answers_and_skips(self):
         self.use(FakeLLM("correct", score=8))

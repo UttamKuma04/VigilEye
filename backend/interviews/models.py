@@ -25,6 +25,10 @@ class Interview(models.Model):
     kind = models.CharField(max_length=20, choices=Kind.choices)
     difficulty = models.CharField(max_length=10, choices=Difficulty.choices)
     topics = models.JSONField(default=list, blank=True)
+    # The job they are preparing for, if they named one.
+    job_title = models.CharField(max_length=120, blank=True)
+    company = models.CharField(max_length=120, blank=True)
+    job_description = models.TextField(blank=True)
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.ACTIVE)
     started_at = models.DateTimeField(auto_now_add=True)
     ended_at = models.DateTimeField(null=True, blank=True)
@@ -41,7 +45,7 @@ class Interview(models.Model):
 
 
 class InterviewItem(models.Model):
-    """One bank question inside one interview."""
+    """One question inside one interview, from the bank or written for the job."""
 
     class Status(models.TextChoices):
         PENDING = "PENDING"
@@ -53,7 +57,7 @@ class InterviewItem(models.Model):
     interview = models.ForeignKey(Interview, on_delete=models.CASCADE, related_name="items")
     order = models.PositiveSmallIntegerField()
     question_key = models.CharField(max_length=16, db_index=True)
-    topic = models.CharField(max_length=20)
+    topic = models.CharField(max_length=40)  # a bank topic, or the skill a job asks for
     question = models.TextField()
     # Problem statement written around terse bank entries ("Two-sum."), plus
     # starter code. Empty for theory, which is asked word for word.

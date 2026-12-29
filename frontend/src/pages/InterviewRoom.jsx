@@ -15,6 +15,7 @@ import {
   DIFFICULTIES,
   finishInterview,
   getInterview,
+  jobName,
   KINDS,
   sendAnswer,
   skipQuestion,
@@ -275,7 +276,10 @@ export default function InterviewRoom() {
         : voice.listening
           ? "listen"
           : "rest";
-  const title = `${KINDS[interview.kind]}, ${DIFFICULTIES[interview.difficulty].toLowerCase()}`;
+  const job = jobName(interview);
+  const title =
+    `${KINDS[interview.kind]}, ${DIFFICULTIES[interview.difficulty].toLowerCase()}` +
+    (job && `, for ${job}`);
 
   return (
     <AppShell

@@ -56,6 +56,17 @@ def _kind(heading):
     return None
 
 
+def topic_label(topic):
+    """Questions written for a job carry the skill itself, such as "Celery"."""
+    return TOPIC_LABELS.get(topic, topic)
+
+
+def written(text, skill, kind, difficulty):
+    """A question that is not in the bank, in the same shape as one that is."""
+    digest = hashlib.sha256(f"job|{kind}|{difficulty}|{text}".encode()).hexdigest()
+    return BankQuestion(digest[:16], skill, kind, difficulty, text)
+
+
 def parse_bank(markdown):
     questions = []
     topic = kind = difficulty = None

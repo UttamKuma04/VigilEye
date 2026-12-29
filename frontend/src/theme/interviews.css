@@ -39,6 +39,8 @@
 [data-state="checked"] .kp-link { animation: ov-draw 0.7s ease-in-out 0.3s both; }
 @keyframes ov-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 
+.iv-reveal { animation: ov-rise 0.35s var(--settle); }
+
 .iv-topic { padding: 9px 18px 9px 12px; border-radius: var(--corner-s); background: var(--page); cursor: pointer; }
 .iv-topic:hover { background: var(--pale); }
 

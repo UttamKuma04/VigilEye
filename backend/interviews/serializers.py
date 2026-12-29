@@ -11,6 +11,9 @@ class StartSerializer(serializers.Serializer):
         choices=list(bank.TOPIC_LABELS.items()), required=False, default=list
     )
     count = serializers.IntegerField(min_value=1, max_value=10, default=5)
+    job_title = serializers.CharField(max_length=120, allow_blank=True, default="")
+    company = serializers.CharField(max_length=120, allow_blank=True, default="")
+    job_description = serializers.CharField(max_length=10_000, allow_blank=True, default="")
 
     def validate(self, attrs):
         attrs["topics"] = sorted(attrs["topics"])
@@ -53,7 +56,7 @@ class ItemSerializer(serializers.ModelSerializer):
         ]
 
     def get_topic_label(self, obj):
-        return bank.TOPIC_LABELS[obj.topic]
+        return bank.topic_label(obj.topic)
 
     def get_starter_code(self, obj):
         return obj.brief.get("starter_code", "")
@@ -75,6 +78,8 @@ class InterviewSummarySerializer(serializers.ModelSerializer):
             "id",
             "kind",
             "difficulty",
+            "job_title",
+            "company",
             "status",
             "score",
             "has_report",
@@ -116,4 +121,4 @@ class ReportSerializer(InterviewSerializer):
     item_serializer = ReportItemSerializer
 
     class Meta(InterviewSerializer.Meta):
-        fields = InterviewSerializer.Meta.fields + ["report"]
+        fields = InterviewSerializer.Meta.fields + ["job_description", "report"]

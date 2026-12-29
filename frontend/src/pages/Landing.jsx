@@ -52,6 +52,7 @@ function Data() {
           <h3>Saved</h3>
           <ul>
             <li>The text of your interviews and your reports</li>
+            <li>A job description, if you give us one</li>
             <li>Your exam answers</li>
             <li>In exams, the latest camera picture and the frames around a flag</li>
             <li>A list of numbers that describes your face, for the identity check</li>

@@ -9,7 +9,13 @@ import { ErrorPanel, LoadingPanel } from "../components/PageState";
 import PenScore from "../components/PenScore";
 import { formatDateTime } from "../lib/format";
 import { describeApiError } from "../services/api";
-import { DIFFICULTIES, finishInterview, getInterviewReport, KINDS } from "../services/interviews";
+import {
+  DIFFICULTIES,
+  finishInterview,
+  getInterviewReport,
+  jobName,
+  KINDS,
+} from "../services/interviews";
 
 const DesignBoard = lazy(() => import("../components/interview/DesignBoard"));
 
@@ -52,6 +58,7 @@ export default function InterviewReport() {
   }
 
   const { report } = data;
+  const job = jobName(data);
   const unasked = data.question_count - data.items.length;
 
   return (
@@ -65,6 +72,12 @@ export default function InterviewReport() {
           aside={data.score !== null && <PenScore value={data.score} outOf={100} big />}
         >
           <p>
+            {job && (
+              <>
+                {job}
+                <br />
+              </>
+            )}
             {KINDS[data.kind]}, {DIFFICULTIES[data.difficulty].toLowerCase()},{" "}
             {formatDateTime(data.started_at)}
           </p>
@@ -102,7 +115,7 @@ export default function InterviewReport() {
         )}
 
         <Flex gap="3" wrap="wrap" className="iv-noprint">
-          <Button size="3" onClick={() => navigate("/interviews")}>
+          <Button size="3" onClick={() => navigate("/interviews", { state: { job: data } })}>
             Practise again
           </Button>
           <Button size="3" variant="soft" onClick={() => window.print()}>
