@@ -149,7 +149,7 @@ export default function FaceEnrollment() {
               What we record, and what we do not
             </Text>
             <Text as="p" size="2" color="gray" style={{ margin: "0 0 16px", maxWidth: "62ch" }}>
-              VigilEye watches your camera, microphone and browser activity while
+              OvynAI watches your camera, microphone and browser activity while
               an exam is open. Nothing here is a judgement — a person reviews
               every flag before it affects you.
             </Text>

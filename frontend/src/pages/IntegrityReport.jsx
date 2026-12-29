@@ -72,7 +72,7 @@ export default function IntegrityReport() {
 
       <PageHeading
         title="What was flagged during your exam"
-        description="These are the moments VigilEye asked a human proctor to look at. A flag is not an accusation and carries no score — you can add your side to any of them for 48 hours, and your proctor reads it before deciding."
+        description="These are the moments OvynAI asked a human proctor to look at. A flag is not an accusation and carries no score — you can add your side to any of them for 48 hours, and your proctor reads it before deciding."
       />
 
       {error && <ErrorPanel title="Report unavailable" message={error} />}

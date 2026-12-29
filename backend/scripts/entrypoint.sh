@@ -52,7 +52,7 @@ user, created = User.objects.get_or_create(
     username=username,
     defaults={
         'role': User.Role.PROCTOR,
-        'full_name': 'VigilEye Proctor',
+        'full_name': 'OvynAI Proctor',
         'email': os.environ.get('BOOTSTRAP_PROCTOR_EMAIL', ''),
         'is_staff': True,
         'is_superuser': True,

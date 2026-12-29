@@ -5,14 +5,14 @@ from .models import FaceProfile, User
 
 
 @admin.register(User)
-class VigilEyeUserAdmin(UserAdmin):
+class OvynAIUserAdmin(UserAdmin):
     list_display = ("username", "email", "full_name", "role", "is_staff")
     list_filter = ("role", "is_staff", "is_superuser")
     fieldsets = UserAdmin.fieldsets + (
-        ("VigilEye", {"fields": ("role", "full_name")}),
+        ("OvynAI", {"fields": ("role", "full_name")}),
     )
     add_fieldsets = UserAdmin.add_fieldsets + (
-        ("VigilEye", {"fields": ("role", "full_name", "email")}),
+        ("OvynAI", {"fields": ("role", "full_name", "email")}),
     )
 
 

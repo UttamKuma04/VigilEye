@@ -1,5 +1,5 @@
 """
-Django settings for the VigilEye backend.
+Django settings for the OvynAI backend.
 """
 
 from datetime import timedelta
@@ -83,7 +83,7 @@ if env("DATABASE_ENGINE", default="sqlite") == "postgres":
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",
-            "NAME": env("DATABASE_NAME", default="vigileye"),
+            "NAME": env("DATABASE_NAME", default="ovynai"),
             "USER": env("DATABASE_USER", default="postgres"),
             "PASSWORD": env("DATABASE_PASSWORD", default=""),
             "HOST": env("DATABASE_HOST", default="localhost"),

@@ -1,5 +1,5 @@
 """
-ASGI config for the VigilEye backend.
+ASGI config for the OvynAI backend.
 """
 
 import os

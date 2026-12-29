@@ -1,6 +1,8 @@
-# VigilEye
+<img src="frontend/src/assets/ovynai-logo.svg" alt="OvynAI" width="260">
 
-VigilEye is a web app with two parts:
+# OvynAI
+
+OvynAI is a web app with two parts:
 
 - **Online exam proctoring.** Students sit a timed exam while the app watches the webcam, microphone and browser. It turns what it sees into a score with evidence, and a human proctor makes every decision.
 - **AI mock interviews.** Students practise backend interviews out loud. An AI interviewer asks questions, listens, follows up on weak answers and writes a report.
@@ -118,8 +120,8 @@ You need **Python 3.10**, **Node.js 22** and **Chrome or Edge**. SQLite is used 
 ### 1. Backend
 
 ```bash
-git clone https://github.com/UttamKuma04/VigilEye.git
-cd VigilEye/backend
+git clone https://github.com/UttamKuma04/VigilEye.git ovynai
+cd ovynai/backend
 
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
@@ -146,7 +148,7 @@ python manage.py runserver
 
 ### 2. Frontend
 
-In a second terminal, from the `VigilEye` folder:
+In a second terminal, from the `ovynai` folder:
 
 ```bash
 cd frontend
@@ -200,8 +202,8 @@ SECRET_KEY=            # python -c "import secrets; print(secrets.token_urlsafe(
 ALLOWED_HOSTS=your-domain
 CSRF_TRUSTED_ORIGINS=https://your-domain
 CORS_ALLOWED_ORIGINS=https://your-domain
-DATABASE_NAME=vigileye
-DATABASE_USER=vigileye
+DATABASE_NAME=ovynai
+DATABASE_USER=ovynai
 DATABASE_PASSWORD=
 ```
 

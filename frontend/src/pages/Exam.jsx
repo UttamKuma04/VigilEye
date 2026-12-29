@@ -490,7 +490,7 @@ function ExamBar({ title, timer }) {
         <Container size="4" px="5">
           <Flex align="center" justify="between" gap="3" height="60px">
             <Flex align="center" gap="3" minWidth="0">
-              <LogoMark size={24} />
+              <LogoMark />
               {title && (
                 <>
                   <Separator orientation="vertical" size="1" />

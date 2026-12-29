@@ -38,7 +38,7 @@ export default function AppShell({
               <Flex align="center" gap="3" minWidth="0">
                 <Link
                   to="/"
-                  aria-label="VigilEye home"
+                  aria-label="OvynAI home"
                   style={{ textDecoration: "none", color: "inherit" }}
                 >
                   <Logo />
@@ -139,7 +139,7 @@ export function FocusLayout({ children, width = "400px", footer }) {
     >
       <Box width="100%" style={{ maxWidth: width }}>
         <Flex direction="column" align="center" gap="5">
-          <Logo size={34} />
+          <Logo height={52} />
           {children}
         </Flex>
       </Box>
