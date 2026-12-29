@@ -2,6 +2,7 @@
 
 import logging
 import re
+import time
 from urllib.parse import urlencode
 
 import requests
@@ -14,6 +15,12 @@ SARVAM_MODEL = "bulbul:v4-flash"
 PCM_RATE = 24000
 SPEAK_URL = "https://api.deepgram.com/v1/speak"
 LISTEN_URL = "wss://api.deepgram.com/v1/listen"
+# How long to go straight to Deepgram after Sarvam refuses: a used-up balance
+# lasts until someone tops it up, a rate limit or an outage usually does not.
+SARVAM_REST_SECONDS = {401: 900, 402: 900, 403: 900}
+SARVAM_REST_DEFAULT = 60
+# Silence that closes a phrase. Short values chop sentences at every breath.
+PHRASE_SILENCE_MS = 1000
 MAX_SPOKEN_CHARS = 1900  # Deepgram rejects requests over 2000
 
 # Nova-3 mishears backend jargon without a nudge ("jango", "gill").
@@ -28,6 +35,9 @@ KEYTERMS = {
 
 class SpeechUnavailable(Exception):
     pass
+
+
+_sarvam_back_at = 0.0  # monotonic time; per process, which is all it needs
 
 
 def _headers():
@@ -48,9 +58,10 @@ def spoken_text(text):
 
 
 def indian_voice(text, codec):
-    """An open audio stream in the Indian English voice, or None if Sarvam is
-    not set up or refuses (a bad voice name, or credits used up)."""
-    if not settings.SARVAM_API_KEY:
+    """An open audio stream from Sarvam, the default voice, or None when the
+    caller should use Deepgram: no key, credits used up, rate limited or down."""
+    global _sarvam_back_at
+    if not settings.SARVAM_API_KEY or time.monotonic() < _sarvam_back_at:
         return None
     try:
         response = requests.post(
@@ -69,7 +80,10 @@ def indian_voice(text, codec):
         )
         response.raise_for_status()
     except requests.RequestException as exc:
-        logger.warning("Sarvam voice failed, using Deepgram's: %s", exc)
+        status = exc.response.status_code if exc.response is not None else None
+        rest = SARVAM_REST_SECONDS.get(status, SARVAM_REST_DEFAULT)
+        _sarvam_back_at = time.monotonic() + rest
+        logger.warning("Sarvam voice failed, using Deepgram's for %ss: %s", rest, exc)
         return None
     return response
 
@@ -108,6 +122,6 @@ def listen_url(topics, sample_rate):
         ("channels", 1),
         ("interim_results", "true"),
         ("smart_format", "true"),
-        ("endpointing", 300),
+        ("endpointing", PHRASE_SILENCE_MS),
     ] + [("keyterm", t) for t in terms]
     return f"{LISTEN_URL}?{urlencode(params)}"

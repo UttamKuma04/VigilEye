@@ -164,6 +164,9 @@ export default function InterviewSetup() {
                 {available === 0
                   ? "Choose at least one topic to continue."
                   : `${asked} random ${asked === 1 ? "question" : "questions"} from ${available} in the bank.`}{" "}
+                {kind === "THEORY"
+                  ? "Your microphone turns on after each question and off when you stop talking."
+                  : "Your microphone turns on after each question and stays on while you work."}{" "}
                 Your voice is carried by LiveKit, transcribed by Deepgram, and your answers are
                 assessed by OpenAI or Groq. We keep the text, not the audio.
               </Text>

@@ -301,25 +301,40 @@ class VoiceCallTests(APITestCase):
         self.assertEqual(self.client.post(self.url).status_code, 404)
 
 
-@override_settings(SARVAM_API_KEY="k", SARVAM_VOICE="roopa_en_conversational", DEEPGRAM_API_KEY="d")
+@override_settings(SARVAM_API_KEY="k", SARVAM_VOICE="shubh_en_narration", DEEPGRAM_API_KEY="d")
 class IndianVoiceTests(SimpleTestCase):
+    def setUp(self):
+        resting = patch("interviews.speech._sarvam_back_at", 0.0)
+        resting.start()
+        self.addCleanup(resting.stop)
+
     def test_speaks_with_the_configured_indian_voice(self):
         with patch("interviews.speech.requests.post") as post:
             post.return_value.content = b"audio"
             self.assertEqual(speech.synthesize("Why `select_related`?"), b"audio")
         self.assertIn("api.sarvam.ai", post.call_args.args[0])
         body = post.call_args.kwargs["json"]
-        self.assertEqual(body["speaker"], "roopa_en_conversational")
+        self.assertEqual(body["speaker"], "shubh_en_narration")
         self.assertEqual(body["text"], "Why select related?")
 
-    def test_falls_back_to_deepgram_when_credits_run_out(self):
+    def test_switches_to_deepgram_when_credits_run_out_then_tries_sarvam_again(self):
         refused = MagicMock()
-        refused.raise_for_status.side_effect = requests.HTTPError("402")
+        refused.raise_for_status.side_effect = requests.HTTPError(
+            "402", response=MagicMock(status_code=402)
+        )
         deepgram = MagicMock(content=b"deepgram")
+        sarvam = MagicMock(content=b"sarvam")
         with patch(
-            "interviews.speech.requests.post", side_effect=[refused, deepgram]
-        ), self.assertLogs("interviews.speech", "WARNING"):
-            self.assertEqual(speech.synthesize("Hello"), b"deepgram")
+            "interviews.speech.requests.post", side_effect=[refused, deepgram, deepgram, sarvam]
+        ) as post, patch("interviews.speech.time.monotonic") as clock:
+            clock.return_value = 1000
+            with self.assertLogs("interviews.speech", "WARNING"):
+                self.assertEqual(speech.synthesize("One"), b"deepgram")
+            clock.return_value = 1800
+            self.assertEqual(speech.synthesize("Two"), b"deepgram")
+            self.assertEqual(post.call_count, 3)  # Sarvam was not asked again
+            clock.return_value = 1901
+            self.assertEqual(speech.synthesize("Three"), b"sarvam")
 
     def test_live_audio_survives_uneven_network_chunks(self):
         from .voice_agent import _frames
@@ -366,6 +381,15 @@ class VoiceAgentTests(TransactionTestCase):
         async_to_sync(call.speak)(ids)
         self.assertEqual(call.session.say.call_count, 1)
         self.assertEqual([m["id"] for m in call.sent], [ids[0], None])
+
+    def test_a_failed_line_still_opens_the_microphone(self):
+        user = User.objects.create_user("cand")
+        interview = engine.start(user, "THEORY", "EASY", [], 1)
+        call = self.make_call(interview.pk)
+        call.session.say.side_effect = RuntimeError("session closing")
+        with self.assertLogs("interviews.voice_agent", "ERROR"):
+            async_to_sync(call.speak)([interview.messages.first().pk])
+        self.assertEqual(call.sent[-1], {"type": "speaking", "id": None})
 
     def test_send_waits_for_the_phrase_after_the_first_settled_one(self):
         async def scenario():

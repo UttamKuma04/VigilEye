@@ -1,6 +1,6 @@
 import { ArrowDownIcon, SpeakerLoudIcon, StopIcon } from "@radix-ui/react-icons";
 import { Badge, Box, Button, Flex, IconButton, Text, Tooltip } from "@radix-ui/themes";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import RichText from "./RichText";
 
 const NEAR_BOTTOM_PX = 80;
@@ -12,14 +12,27 @@ const NEAR_BOTTOM_PX = 80;
 export default function ChatPanel({ messages, pending, thinking, speakingId, onSpeak, onStop, children }) {
   const scroller = useRef(null);
   const following = useRef(true);
+  const gliding = useRef(false); // our own smooth scroll is under way
   const [behind, setBehind] = useState(false);
 
   function toLatest() {
     const el = scroller.current;
-    el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
     following.current = true;
+    gliding.current = true;
+    el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
     setBehind(false);
   }
+
+  // The box below grows as words arrive and the messages reflow with the
+  // window. Either one would otherwise leave the newest message half hidden.
+  useEffect(() => {
+    const el = scroller.current;
+    const watch = new ResizeObserver(() => {
+      if (following.current) el.scrollTop = el.scrollHeight;
+    });
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
 
   // Sending is a clear sign they are done reading older messages.
   useLayoutEffect(() => {
@@ -31,7 +44,20 @@ export default function ChatPanel({ messages, pending, thinking, speakingId, onS
     else setBehind(true);
   }, [messages.length, pending, thinking]);
 
+  function handleScrollEnd() {
+    // A smooth scroll cut short by a layout change is not the reader
+    // scrolling up, so finish it instead of giving up on following.
+    if (gliding.current && following.current) {
+      gliding.current = false;
+      const el = scroller.current;
+      el.scrollTop = el.scrollHeight;
+      return;
+    }
+    handleScroll();
+  }
+
   function handleScroll() {
+    gliding.current = false;
     const el = scroller.current;
     const near = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_BOTTOM_PX;
     following.current = near;
@@ -48,7 +74,7 @@ export default function ChatPanel({ messages, pending, thinking, speakingId, onS
         onWheel={handleScroll}
         onTouchMove={handleScroll}
         onKeyUp={handleScroll}
-        onScrollEnd={handleScroll}
+        onScrollEnd={handleScrollEnd}
         role="log"
         aria-label="Interview conversation"
         tabIndex={0}

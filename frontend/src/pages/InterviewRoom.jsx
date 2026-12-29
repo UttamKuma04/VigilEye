@@ -20,7 +20,6 @@ import {
 } from "../services/interviews";
 
 const VOICE_KEY = "interview-voice";
-const handsFreeKey = (kind) => `interview-handsfree-${kind}`;
 const draftKey = (item) => `interview-draft-${item.id}`;
 
 function startingWorkspace(kind, item) {
@@ -28,12 +27,6 @@ function startingWorkspace(kind, item) {
   return kind === "CODING"
     ? { code: item.starter_code, output: "" }
     : { nodes: [], edges: [], notes: "" };
-}
-
-/** Off for coding and design by default: going quiet there means working. */
-function prefersHandsFree(kind) {
-  const saved = localStorage.getItem(handsFreeKey(kind));
-  return saved ? saved === "on" : kind === "THEORY";
 }
 
 /** Unsent work survives a refresh; it is only sent with an answer. */
@@ -56,6 +49,12 @@ function sameWork(a, b) {
   return JSON.stringify(a, sorted) === JSON.stringify(b, sorted);
 }
 
+/** What the interviewer has said since the candidate last answered. */
+function currentLines(messages) {
+  const last = messages.findLastIndex((m) => m.role === "CANDIDATE");
+  return messages.slice(last + 1).map((m) => m.id);
+}
+
 const newInterviewerLines = (before, after) => {
   const last = before.at(-1)?.id ?? 0;
   return after.filter((m) => m.id > last && m.role === "INTERVIEWER").map((m) => m.id);
@@ -73,23 +72,23 @@ export default function InterviewRoom() {
   const [busy, setBusy] = useState(null); // null | "answer" | "skip" | "report"
   const [pending, setPending] = useState(null);
   const [voiceOn, setVoiceOn] = useState(() => localStorage.getItem(VOICE_KEY) !== "off");
-  const [handsFree, setHandsFree] = useState(false);
+  const [begun, setBegun] = useState(false);
   const [text, setText] = useState("");
   const [workspace, setWorkspace] = useState(null); // { itemId, value }
 
   // Dictated phrases can arrive while a send is already in progress, so the
   // answer is read from here rather than from the render that started it.
-  const draft = useRef({ text: "", byVoice: false });
+  const draft = useRef({ text: "", byVoice: false, typed: false });
 
-  const writeText = useCallback((value, byVoice) => {
-    draft.current = { text: value, byVoice };
+  const writeText = useCallback((value, byVoice, typed = false) => {
+    draft.current = { text: value, byVoice, typed };
     setText(value);
   }, []);
 
   const appendPhrase = useCallback(
     (phrase) => {
-      const { text: sofar } = draft.current;
-      writeText(sofar && !/\s$/.test(sofar) ? `${sofar} ${phrase}` : sofar + phrase, true);
+      const { text: sofar, typed } = draft.current;
+      writeText(sofar && !/\s$/.test(sofar) ? `${sofar} ${phrase}` : sofar + phrase, true, typed);
     },
     [writeText]
   );
@@ -98,17 +97,29 @@ export default function InterviewRoom() {
     interviewId,
     busy: busy !== null,
     onPhrase: appendPhrase,
-    // Anything said while an answer is being sent waits in the composer.
     onTurn: () => {
-      if (handsFree && busy === null && item && draft.current.text.trim()) {
-        handleSend({ settled: true });
+      const { text: said, typed } = draft.current;
+      const unfinished = Boolean(voice.interim);
+      if (autoSend && busy === null && item && !typed && (said.trim() || unfinished)) {
+        handleSend({ settled: !unfinished });
       }
     },
   });
-  const { speak, hush: stopSpeaking, speakingId } = voice;
+  const { speak, hush: stopSpeaking, speakingId, start: startListening } = voice;
 
   const item = interview?.items.find((i) => i.status === "ACTIVE");
+  // Going quiet over code or a diagram means working, not finished.
+  const autoSend = interview?.kind === "THEORY";
   const hasWorkspace = interview && interview.kind !== "THEORY";
+
+  const begin = useCallback(
+    (messages) => {
+      setBegun(true);
+      startListening();
+      if (localStorage.getItem(VOICE_KEY) !== "off") speak(currentLines(messages));
+    },
+    [speak, startListening]
+  );
 
   useEffect(() => {
     let current = true;
@@ -120,13 +131,9 @@ export default function InterviewRoom() {
           return;
         }
         setInterview(data);
-        setHandsFree(prefersHandsFree(data.kind));
-        // Only straight after pressing Start: browsers block sound on a
-        // reload, and a returning candidate has the question on screen.
-        const begun = data.messages.some((m) => m.role !== "INTERVIEWER");
-        if (route?.fresh && !begun && localStorage.getItem(VOICE_KEY) !== "off") {
-          speak(newInterviewerLines([], data.messages));
-        }
+        // Browsers allow sound only after a click on this page load. Coming
+        // from another page there was one; after a refresh, Continue is it.
+        if (navigator.userActivation?.hasBeenActive ?? route?.fresh) begin(data.messages);
       })
       .catch((err) => {
         if (current) setLoadError(describeApiError(err, "Could not open this interview."));
@@ -134,7 +141,7 @@ export default function InterviewRoom() {
     return () => {
       current = false;
     };
-  }, [interviewId, navigate, route?.fresh, speak]);
+  }, [interviewId, navigate, route?.fresh, begin]);
 
   // A new question brings its own workspace.
   if (hasWorkspace && item && workspace?.itemId !== item.id) {
@@ -201,7 +208,7 @@ export default function InterviewRoom() {
       showUpdate(updated);
     } catch (err) {
       setPending(null);
-      writeText(answer.text, answer.byVoice); // never lose what they said
+      writeText(answer.text, answer.byVoice, true); // never lose what they said
       recover(err, "Your answer was not sent.");
     }
   }
@@ -231,11 +238,6 @@ export default function InterviewRoom() {
       setError(describeApiError(err, "The report could not be written."));
       setBusy(null);
     }
-  }
-
-  function toggleHandsFree(on) {
-    setHandsFree(on);
-    localStorage.setItem(handsFreeKey(interview.kind), on ? "on" : "off");
   }
 
   function toggleVoice() {
@@ -317,13 +319,21 @@ export default function InterviewRoom() {
             )}
           </ChatPanel>
 
-          {item ? (
+          {item && !begun ? (
+            <Flex className="iv-composer" direction="column" align="center" gap="3">
+              <Text size="2" color="gray" align="center">
+                The interviewer will repeat the question, then your microphone turns on.
+              </Text>
+              <Button size="3" onClick={() => begin(interview.messages)}>
+                Continue interview
+              </Button>
+            </Flex>
+          ) : item ? (
             <Composer
               text={text}
-              onChange={(value) => writeText(value, draft.current.byVoice && value !== "")}
+              onChange={(value) => writeText(value, draft.current.byVoice && value !== "", value !== "")}
               voice={voice}
-              handsFree={handsFree}
-              onHandsFree={toggleHandsFree}
+              autoSend={autoSend}
               canSend={Boolean(text.trim() || voice.interim || workspaceChanged)}
               busy={busy !== null}
               sendLabel={workspaceChanged ? "Send with work" : "Send answer"}

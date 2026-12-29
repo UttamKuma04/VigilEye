@@ -3,6 +3,9 @@ import { openVoiceCall } from "../../services/interviews";
 
 const TOPIC = "interview";
 const READY_TIMEOUT_MS = 10000;
+// A call that lasted this long and then dropped is worth redialling; one that
+// keeps failing at once is not.
+const REDIAL_AFTER_MS = 15000;
 const FINALIZE_TIMEOUT_MS = 3500; // the interviewer answers at once if nothing is unfinished
 
 /**
@@ -10,20 +13,21 @@ const FINALIZE_TIMEOUT_MS = 3500; // the interviewer answers at once if nothing 
  * speaks: phrases go to `onPhrase`, `onTurn` fires when the candidate seems to
  * have finished, and sending the answer is still the page's decision.
  *
- * Connected only between Speak and Stop, because LiveKit's free minutes are
- * counted for as long as anyone is in the room.
+ * The microphone is closed by silencing it rather than by unpublishing, so it
+ * opens instantly and the first word of an answer is not clipped.
  */
-export default function useLiveCall({ interviewId, muted, onPhrase, onTurn }) {
+export default function useLiveCall({ interviewId, clipPlaying, busy, onPhrase, onTurn, onDrop }) {
   const [status, setStatus] = useState("off"); // off | connecting | on
   const [interim, setInterim] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [speakingId, setSpeakingId] = useState(null);
   const call = useRef(null);
-  const latest = useRef({ onPhrase, onTurn, muted, interim: "" });
+  const closed = clipPlaying || busy || speakingId !== null;
+  const latest = useRef({ onPhrase, onTurn, onDrop, closed, interim: "" });
 
   useEffect(() => {
-    Object.assign(latest.current, { onPhrase, onTurn, muted });
+    Object.assign(latest.current, { onPhrase, onTurn, onDrop, closed });
   });
 
   const showInterim = useCallback((text) => {
@@ -83,6 +87,7 @@ export default function useLiveCall({ interviewId, muted, onPhrase, onTurn }) {
       const mic = await livekit.createLocalAudioTrack({
         echoCancellation: true,
         noiseSuppression: true,
+        autoGainControl: true,
       });
       if (!live()) {
         mic.stop();
@@ -103,7 +108,8 @@ export default function useLiveCall({ interviewId, muted, onPhrase, onTurn }) {
       if (!live()) return;
       if (!c.ready) return c.settle(false);
       stop();
-      setError("The voice call dropped. Press Speak to reconnect.");
+      if (Date.now() - c.readyAt > REDIAL_AFTER_MS) latest.current.onDrop();
+      else setError("The voice connection dropped.");
     };
     room
       .on(livekit.RoomEvent.TrackSubscribed, (track) => {
@@ -129,7 +135,7 @@ export default function useLiveCall({ interviewId, muted, onPhrase, onTurn }) {
         else if (message.type === "finalized") c.finalized?.();
         else if (message.type === "idle") {
           stop();
-          setNotice("The mic was turned off after five quiet minutes. Press Speak to go on.");
+          setNotice("It was turned off after five quiet minutes.");
         }
       });
 
@@ -141,7 +147,8 @@ export default function useLiveCall({ interviewId, muted, onPhrase, onTurn }) {
     }
     if (!(await ready) || !live()) return unavailable();
     c.ready = true;
-    if (latest.current.muted) c.mic.mute();
+    c.readyAt = Date.now();
+    c.mic.mediaStreamTrack.enabled = !latest.current.closed;
     setStatus("on");
     return true;
   }, [interviewId, showInterim, stop]);
@@ -149,12 +156,17 @@ export default function useLiveCall({ interviewId, muted, onPhrase, onTurn }) {
   useEffect(() => {
     const c = call.current;
     if (!c?.ready) return;
-    if (muted) c.mic.mute();
-    else c.mic.unmute();
-  }, [muted]);
+    c.mic.mediaStreamTrack.enabled = !closed;
+  }, [closed]);
 
   const isLive = useCallback(() => Boolean(call.current?.ready), []);
-  const speak = useCallback((ids) => send({ type: "speak", ids }), [send]);
+  const speak = useCallback(
+    (ids) => {
+      setSpeakingId(ids[0]); // now, not when the agent confirms: the mic must not open first
+      send({ type: "speak", ids });
+    },
+    [send]
+  );
   const hush = useCallback(() => {
     send({ type: "stop" });
     setSpeakingId(null);

@@ -212,12 +212,12 @@ INTERVIEW_TURN_MODEL = env("INTERVIEW_TURN_MODEL", default="gpt-6-luna")
 INTERVIEW_REPORT_MODEL = env("INTERVIEW_REPORT_MODEL", default="gpt-6-sol")
 INTERVIEW_FALLBACK_MODEL = env("INTERVIEW_FALLBACK_MODEL", default="openai/gpt-oss-120b")
 DEEPGRAM_VOICE = env("DEEPGRAM_VOICE", default="aura-2-thalia-en")
-DEEPGRAM_LANGUAGE = env("DEEPGRAM_LANGUAGE", default="en")
+DEEPGRAM_LANGUAGE = env("DEEPGRAM_LANGUAGE", default="en-IN")
 
 # The interviewer speaks with an Indian English voice from Sarvam when a key is
 # set (Deepgram has none), and with DEEPGRAM_VOICE otherwise or on failure.
 SARVAM_API_KEY = env("SARVAM_API_KEY", default="")
-SARVAM_VOICE = env("SARVAM_VOICE", default="roopa_en_conversational")
+SARVAM_VOICE = env("SARVAM_VOICE", default="shubh_en_narration")
 
 # Optional live voice call (`manage.py interview_agent`). Without it, or once
 # LiveKit's free minutes run out, interviews use the push-to-talk voice path.

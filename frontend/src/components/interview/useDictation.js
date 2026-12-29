@@ -57,7 +57,7 @@ export default function useDictation({ interviewId, held, onPhrase }) {
     setStatus("connecting");
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true },
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
       });
       if (!live()) return stream.getTracks().forEach((t) => t.stop());
       s.stream = stream;
@@ -86,7 +86,7 @@ export default function useDictation({ interviewId, held, onPhrase }) {
       `${wsBaseUrl()}/ws/interviews/${interviewId}/transcribe/?${query}`
     );
     s.socket = socket;
-    socket.onclose = () => fail("Live transcription disconnected. Press Speak to reconnect.");
+    socket.onclose = () => fail("Live transcription disconnected.");
     socket.onmessage = ({ data }) => {
       const message = JSON.parse(data);
       if (message.type === "ready") {

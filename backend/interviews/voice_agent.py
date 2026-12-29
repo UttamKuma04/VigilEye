@@ -7,8 +7,7 @@ interviewer lines to be spoken, by message id. So follow-ups, scoring and the
 transcript have one implementation whether or not a call is in progress.
 
 Costs are kept inside LiveKit's free plan: speech uses our own Deepgram key,
-turn detection and interruption run on this machine rather than on LiveKit's
-metered models, nothing is recorded, and a silent call hangs up.
+turn detection runs on this machine rather than on LiveKit's metered model, nothing is recorded, and a silent call hangs up.
 
 Messages are JSON on the `interview` data topic:
   browser -> agent   speak {ids} | stop | finalize
@@ -37,7 +36,7 @@ from livekit.agents.voice.room_io import RoomOptions
 from livekit.plugins import deepgram  # must be imported on the main thread
 
 from .models import Interview, InterviewMessage
-from .speech import KEYTERMS, PCM_RATE, indian_voice, spoken_text
+from .speech import KEYTERMS, PCM_RATE, PHRASE_SILENCE_MS, indian_voice, spoken_text
 from .voice import TOPIC
 
 logger = logging.getLogger(__name__)
@@ -51,11 +50,11 @@ MAX_CALLS = 5  # the free plan's own limit on concurrent agents
 TURN_HANDLING = {
     # The full "v1" detector is a metered LiveKit service; "v1-mini" is local.
     "turn_detection": inference.TurnDetector(version="v1-mini"),
-    # Slower than a chatty assistant on purpose: people stop to think mid-answer.
-    "endpointing": {"min_delay": 1.0, "max_delay": 6.0},
-    # "vad" is local too. Hush at the sound of a voice rather than waiting for
-    # words; if none follow (a cough), the interviewer picks up where it stopped.
-    "interruption": {"mode": "vad", "min_duration": 0.6, "resume_false_interruption": True},
+    # Much slower than a chatty assistant on purpose. At 1s, pauses for thought
+    # ended nearly half of the answers in testing and lost the rest of them.
+    "endpointing": {"min_delay": 2.5, "max_delay": 5.0},
+    # Strictly by turns: nothing said during a question is heard or transcribed.
+    "interruption": {"enabled": False},
 }
 
 
@@ -161,7 +160,7 @@ class Call:
     def hush(self):
         if self.speech and not self.speech.done():
             self.speech.cancel()
-            self.session.interrupt()
+            self.session.interrupt(force=True)
 
     async def speak(self, message_ids):
         try:
@@ -176,6 +175,9 @@ class Call:
                     break
         except asyncio.CancelledError:
             return  # replaced by newer speech, which reports its own state
+        except Exception:
+            # The browser keeps the microphone closed until told otherwise.
+            logger.exception("Could not speak the interviewer's line")
         await self.send(type="speaking", id=None)
 
     async def finalize(self):
@@ -212,15 +214,12 @@ async def entrypoint(ctx: JobContext):
             api_key=settings.DEEPGRAM_API_KEY,
             smart_format=True,
             filler_words=False,
-            endpointing_ms=300,
+            endpointing_ms=PHRASE_SILENCE_MS,
             keyterm=[term for topic in topics for term in KEYTERMS.get(topic, [])],
         ),
         tts=deepgram.TTS(model=settings.DEEPGRAM_VOICE, api_key=settings.DEEPGRAM_API_KEY),
         turn_handling=TURN_HANDLING,
         user_away_timeout=IDLE_SECONDS,
-        # Microphone audio is thrown away for this long into the first line, while
-        # the browser's echo cancellation settles. The default 3s loses real words.
-        aec_warmup_duration=1.0,
     )
     call = Call(ctx, interview_id, session)
 
