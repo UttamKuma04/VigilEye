@@ -1,6 +1,6 @@
 from collections import Counter
 
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.http import HttpResponse
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
@@ -13,7 +13,7 @@ from accounts.permissions import IsStudent
 
 from . import bank, engine, speech, voice
 from .llm import LLMUnavailable
-from .models import Interview, InterviewMessage
+from .models import Interview, InterviewItem, InterviewMessage
 from .serializers import (
     AnswerSerializer,
     InterviewSerializer,
@@ -80,7 +80,8 @@ class InterviewListView(InterviewView):
         return [StartThrottle()] if self.request.method == "POST" else []
 
     def get(self, request):
-        interviews = request.user.interviews.annotate(question_count=Count("items"))[:50]
+        asked = Count("items", filter=~Q(items__status=InterviewItem.Status.PENDING))
+        interviews = request.user.interviews.annotate(question_count=asked)[:50]
         return Response(InterviewSummarySerializer(interviews, many=True).data)
 
     def post(self, request):
@@ -126,6 +127,8 @@ class AnswerView(InterviewView):
 
 
 class SkipView(InterviewView):
+    throttle_classes = [TurnThrottle]  # the next question may have to be written
+
     def post(self, request, pk):
         interview = self.get_interview(pk)
         try:
@@ -136,19 +139,23 @@ class SkipView(InterviewView):
 
 
 class FinishView(InterviewView):
-    """Ends the interview and writes the report. Repeat it to retry a failed report."""
+    """Ends the interview and writes the report. Repeat it to retry a failed report,
+    or after a 202, which means there are more answers to mark."""
 
     throttle_classes = [TurnThrottle]
 
     def post(self, request, pk):
         interview = engine.end(self.get_interview(pk))
         try:
-            engine.write_report(interview)
+            progress = engine.write_report(interview)
         except LLMUnavailable:
             return Response(
                 {"detail": "Your answers are saved, but we couldn't write the report just now."},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
+        if progress:
+            marked, asked = progress
+            return Response({"marked": marked, "asked": asked}, status=status.HTTP_202_ACCEPTED)
         return Response(ReportSerializer(interview).data)
 
 

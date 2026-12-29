@@ -69,10 +69,10 @@
 }
 .iv-stage .face { width: min(112%, 440px, 52svh); flex: 0 1 auto; min-height: 0; translate: 9% 0; }
 .iv-stage-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 20px; width: 100%; font-weight: 550; }
-.iv-stage-steps { display: flex; gap: 6px; width: 100%; }
-.iv-stage-steps i { flex: 1; height: 8px; border-radius: 4px; background: var(--blue-deep); transition: background 0.4s; }
-.iv-stage-steps i[data-state="done"] { background: #fff; }
-.iv-stage-steps i[data-state="now"] { background: var(--orange); }
+.iv-stage .ex-timer { align-self: center; }
+.iv-stage .ex-timer:not([data-left="last"]) { color: var(--ink); }
+.iv-stage-time { width: 100%; height: 8px; border-radius: 4px; background: var(--blue-deep); overflow: hidden; }
+.iv-stage-time i { display: block; height: 100%; border-radius: inherit; background: var(--orange); transition: width 1s linear; }
 .iv-stage-caption { display: flex; align-items: center; gap: 14px; min-height: 1.3em; margin: 0; font: 650 30px/1.3 var(--display); }
 .iv-stage-caption .bars { height: 26px; }
 

@@ -32,7 +32,7 @@ const KIND_CARDS = [
   { id: "CODING", name: "Code it", text: "Coding. Write it and talk it through" },
   { id: "SYSTEM_DESIGN", name: "Draw it", text: "System design. Sketch it and defend it" },
 ];
-const LENGTHS = ["3", "5", "8"];
+const LENGTHS = ["30", "45", "60"];
 const JOB_ANSWERS = [
   { id: "yes", name: "Yes, I do", text: "We’ll ask about that job" },
   { id: "no", name: "No, just practising", text: "We’ll pick questions at random" },
@@ -57,7 +57,7 @@ export default function InterviewSetup() {
   const [kind, setKind] = useState("THEORY");
   const [difficulty, setDifficulty] = useState("EASY");
   const [topics, setTopics] = useState([]);
-  const [length, setLength] = useState("5");
+  const [length, setLength] = useState("30");
 
   useEffect(() => {
     getInterviewOptions()
@@ -75,7 +75,6 @@ export default function InterviewSetup() {
   const available = (options?.counts ?? [])
     .filter((c) => c.kind === kind && c.difficulty === difficulty && topics.includes(c.topic))
     .reduce((sum, c) => sum + c.count, 0);
-  const asked = forJob ? Number(length) : Math.min(available, Number(length));
 
   async function handleStart() {
     setStarting(true);
@@ -86,7 +85,7 @@ export default function InterviewSetup() {
         difficulty,
         // For a job, the job decides what comes up.
         topics: forJob ? [] : topics,
-        count: Number(length),
+        minutes: Number(length),
         ...(forJob && { job_title: jobTitle, company, job_description: jobDescription }),
       });
       navigate(`/interviews/${interview.id}`, { state: { fresh: true } });
@@ -105,7 +104,7 @@ export default function InterviewSetup() {
       kind === "THEORY"
         ? "Your microphone comes on after each one."
         : "Your microphone stays on while you work.";
-    return `${asked} ${asked === 1 ? "question" : "questions"} ${how}. ${microphone}`;
+    return `Questions ${how}, until your ${length} minutes are up. ${microphone}`;
   }
 
   return (
@@ -226,7 +225,7 @@ export default function InterviewSetup() {
                     </SegmentedControl.Root>
                   </div>
                   <div>
-                    <Label id="length-label">How many questions?</Label>
+                    <Label id="length-label">How long?</Label>
                     <SegmentedControl.Root
                       size="3"
                       value={length}
@@ -235,7 +234,7 @@ export default function InterviewSetup() {
                     >
                       {LENGTHS.map((n) => (
                         <SegmentedControl.Item key={n} value={n}>
-                          {n}
+                          {n} min
                         </SegmentedControl.Item>
                       ))}
                     </SegmentedControl.Root>
@@ -331,7 +330,9 @@ function PastInterview({ interview, navigate }) {
         </Text>
         {job && <Text as="div">{job}</Text>}
         <Text as="div" color="gray">
-          {formatDateTime(interview.started_at)}, {count} {count === 1 ? "question" : "questions"}
+          {formatDateTime(interview.started_at)}
+          {interview.duration_minutes && `, ${interview.duration_minutes} minutes`}, {count}{" "}
+          {count === 1 ? "question" : "questions"}
           {active && ". Not finished yet"}
         </Text>
       </div>

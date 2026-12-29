@@ -39,9 +39,17 @@ export async function skipQuestion(id, lastMessageId) {
   return (await api.post(url(id, "skip/"), { last_message_id: lastMessageId })).data;
 }
 
-/** Ends the interview and waits for the report. Safe to call again if it fails. */
-export async function finishInterview(id) {
-  return (await api.post(url(id, "finish/"))).data;
+/**
+ * Ends the interview and waits for the report. Safe to call again if it fails.
+ * A long interview is marked a few answers per request; `onProgress` gets
+ * { marked, asked } after each.
+ */
+export async function finishInterview(id, onProgress) {
+  for (;;) {
+    const { status, data } = await api.post(url(id, "finish/"));
+    if (status !== 202) return data;
+    onProgress?.(data);
+  }
 }
 
 export async function getInterviewReport(id) {

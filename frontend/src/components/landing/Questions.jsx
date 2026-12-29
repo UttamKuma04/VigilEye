@@ -1,19 +1,19 @@
 import { useState } from "react";
 import Face from "../Face";
 
-/** All from backend/interviews/question_bank.md. */
+/** All from backend/interviews/question_bank.md, without the code marks. */
 const QUESTIONS = [
-  ["How do joins cause double-counting?", "SQL, theory"],
-  ["Why put Nginx in front of Gunicorn?", "Backend, theory"],
-  ["Flatten a nested list.", "Python, coding"],
-  ["Design a news feed.", "Backend, system design"],
-  ["null=True vs blank=True?", "Django, theory"],
-  ["Delete duplicate rows but keep one.", "SQL, coding"],
-  ["Design a parking lot (object-oriented design).", "Python, system design"],
-  ["What is the LEGB scope rule?", "Python, theory"],
-  ["Add a computed field with SerializerMethodField.", "Django REST Framework, coding"],
-  ["Add a NOT NULL column to a huge table with no downtime.", "Django, coding"],
-  ["What is APIView? What does @api_view do?", "Django REST Framework, theory"],
+  ["How can a join cause double-counting, and how do you avoid it?", "SQL, theory"],
+  ["Why would you put Nginx in front of Gunicorn?", "Backend, theory"],
+  ["How would you flatten a list that contains other lists, nested to any depth?", "Python, coding"],
+  ["How would you design a news feed like the one on a social network?", "Backend, system design"],
+  ["What is the difference between null=True and blank=True on a Django model field?", "Django, theory"],
+  ["How would you delete the duplicate rows in a table but keep one of each?", "SQL, coding"],
+  ["How would you design a parking lot using object-oriented design?", "Python, system design"],
+  ["What is the LEGB rule, and how does Python use it to look up a name?", "Python, theory"],
+  ["How would you add a computed field to a serializer with SerializerMethodField?", "Django REST Framework, coding"],
+  ["How would you add a required column to a huge table in Django with no downtime?", "Django, coding"],
+  ["What is APIView in Django REST Framework, and what does the @api_view decorator do?", "Django REST Framework, theory"],
 ];
 
 export default function Questions() {

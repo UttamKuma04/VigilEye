@@ -31,7 +31,7 @@ export default function Report() {
         </div>
         <article ref={ref} className="ld-paper" data-in={inView}>
           <header>
-            <h3>select_related vs prefetch_related?</h3>
+            <h3>When would you use select_related?</h3>
             <span className="ld-score">
               8/10
               <svg viewBox="0 0 120 80" aria-hidden="true">

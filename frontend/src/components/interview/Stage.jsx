@@ -1,5 +1,6 @@
 import Face from "../Face";
 import { Bars, Dots } from "../Signals";
+import SessionClock from "./SessionClock";
 
 const CAPTIONS = {
   talk: "OvynAI is talking",
@@ -14,19 +15,15 @@ const CAPTIONS = {
  * mouth moving, listening, looking up to think, or smiling at the end. Beside
  * code or a drawing it shrinks to a strip above the chat.
  */
-export default function Stage({ mood, number, total, topic, compact }) {
+export default function Stage({ mood, number, topic, compact, endsAt, minutes, onTimeUp }) {
   return (
     <div className="iv-stage" data-compact={compact} data-mood={mood}>
       <div className="iv-stage-top">
-        <span className="vg-tnum">
-          Question {number} of {total}
-        </span>
-        <span>{topic}</span>
-        <div className="iv-stage-steps" aria-hidden="true">
-          {Array.from({ length: total }, (_, i) => (
-            <i key={i} data-state={i + 1 < number ? "done" : i + 1 === number ? "now" : "next"} />
-          ))}
+        <div>
+          <div className="vg-tnum">Question {number}</div>
+          <div>{topic}</div>
         </div>
+        {endsAt && <SessionClock endsAt={endsAt} minutes={minutes} onExpire={onTimeUp} />}
       </div>
       <Face mood={mood} />
       {/* The box you answer in announces this too; here it is for the eye. */}

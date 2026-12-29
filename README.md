@@ -58,7 +58,7 @@ The rules are plain Python you can read and change: [`scoring.py`](backend/proct
 
 ## AI mock interviews
 
-OvynAI first asks if you have a job in mind. If you do, add the job title, the company and the job description, and it writes questions about that job, using ones from its question bank where they fit. Then choose theory, coding or system design, a difficulty and the number of questions. Without a job you also choose the topics, and questions are picked at random from the [bank of 464](backend/interviews/question_bank.md) on Python, Django, Django REST Framework, SQL and general backend.
+OvynAI first asks if you have a job in mind. If you do, add the job title, the company and the job description, and it writes questions about that job, using ones from its question bank where they fit. Then choose theory, coding or system design, a difficulty and a length of 30, 45 or 60 minutes. The interviewer greets you, keeps asking until the time is up, and then says goodbye. Without a job you also choose the topics, and questions are picked at random from the [bank of 464](backend/interviews/question_bank.md) on Python, Django, Django REST Framework, SQL and general backend.
 
 ![Interview setup page](.github/screenshots/interview-setup.webp)
 

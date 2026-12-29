@@ -98,11 +98,9 @@ def find(kind, difficulty, topics=None):
     ]
 
 
-def pick(kind, difficulty, topics, count, seen_keys=()):
-    """Random questions, preferring ones this person has not been asked yet."""
+def shuffled(kind, difficulty, topics, seen_keys=()):
+    """Matching questions in random order, the ones this person has had before last."""
     pool = find(kind, difficulty, topics)
     random.shuffle(pool)
     pool.sort(key=lambda q: q.key in seen_keys)  # stable: keeps the shuffle within each half
-    chosen = pool[:count]
-    random.shuffle(chosen)
-    return chosen
+    return pool

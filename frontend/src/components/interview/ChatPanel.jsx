@@ -15,9 +15,11 @@ export default function ChatPanel({ messages, pending, thinking, speakingId, onS
   const following = useRef(true);
   const gliding = useRef(false); // our own smooth scroll is under way
   const [behind, setBehind] = useState(false);
-  // Lines that were here on arrival are simply there. New ones, and the opening
-  // question, appear word by word as they are spoken.
-  const [seen] = useState(() => (messages.length > 1 ? messages.at(-1).id : 0));
+  // Lines that were here on arrival are simply there. New ones, and the
+  // opening, appear word by word as they are spoken.
+  const [seen] = useState(() =>
+    messages.some((m) => m.role === "CANDIDATE") ? messages.at(-1).id : 0
+  );
 
   function toLatest() {
     const el = scroller.current;

@@ -12,7 +12,7 @@ class ItemInline(admin.TabularInline):
 
 @admin.register(Interview)
 class InterviewAdmin(admin.ModelAdmin):
-    list_display = ["user", "kind", "difficulty", "job_title", "company", "status", "score", "started_at"]
+    list_display = ["user", "kind", "difficulty", "job_title", "company", "duration_minutes", "status", "score", "started_at"]
     list_filter = ["kind", "difficulty", "status"]
     search_fields = ["user__username"]
     inlines = [ItemInline]

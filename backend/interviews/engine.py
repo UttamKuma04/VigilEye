@@ -6,7 +6,7 @@ nothing else (a skip, an early finish) happened to the interview meanwhile.
 """
 
 import logging
-import random
+import math
 from concurrent.futures import ThreadPoolExecutor
 
 from django.conf import settings
@@ -20,10 +20,17 @@ logger = logging.getLogger(__name__)
 
 MAX_FOLLOW_UPS = 2
 MAX_CLARIFICATIONS = 3
-LLM_WORKERS = 5
+LLM_WORKERS = 8
 BANK_SHARE = 0.4  # of a job interview, when the bank suits the job
 MAX_ASKED_BEFORE = 30
 MAX_QUESTION_LENGTH = 400
+
+# Questions lined up at the start, at one per this many minutes. Most people
+# are slower; for anyone faster, more are added as the line runs out.
+MINUTES_PER_QUESTION = {bank.THEORY: 3, bank.CODING: 8, bank.SYSTEM_DESIGN: 12}
+MORE_AT_ONCE = 3
+# With less time than this left, a new question is not worth starting.
+SECONDS_WORTH_STARTING = {bank.THEORY: 60, bank.CODING: 240, bank.SYSTEM_DESIGN: 300}
 
 Item = InterviewItem.Status
 Msg = InterviewMessage
@@ -55,7 +62,7 @@ def _write_brief(question):
         return llm.ask(
             prompts.BRIEF_SYSTEM,
             f"Type: {question.kind}\nTopic: {bank.topic_label(question.topic)}\n"
-            f"Difficulty: {question.difficulty}\nEntry: {question.text}",
+            f"Difficulty: {question.difficulty}\nQuestion: {question.text}",
             "brief",
             prompts.BRIEF_SCHEMA,
         )
@@ -63,19 +70,14 @@ def _write_brief(question):
         return _fallback_brief(question)
 
 
-def _briefs_for(questions):
-    """Reuses a brief written for an earlier interview; writes the rest in parallel."""
-    briefs = {}
-    for key, brief in InterviewItem.objects.filter(
-        question_key__in=[q.key for q in questions]
-    ).values_list("question_key", "brief"):
+def _brief_for(question):
+    """Reuses a brief written for an earlier interview."""
+    for brief in InterviewItem.objects.filter(question_key=question.key).values_list(
+        "brief", flat=True
+    ):
         if brief.get("statement"):
-            briefs[key] = brief
-    new = [q for q in questions if q.key not in briefs]
-    if new:
-        with ThreadPoolExecutor(LLM_WORKERS) as pool:
-            briefs.update(zip((q.key for q in new), pool.map(_write_brief, new)))
-    return briefs
+            return brief
+    return _write_brief(question)
 
 
 def _job_text(interview, with_description=True):
@@ -88,92 +90,172 @@ def _job_text(interview, with_description=True):
     return f"<job>\n{text}\n</job>\n\n" if text else ""
 
 
-def _questions_for_job(interview, count, seen):
-    """Questions about the job, written for it or taken from the bank where one fits.
+def _write_questions(interview, count, pool, asked_here):
+    """Questions written for this interview, some of them picked from `pool` instead.
 
-    Bank questions fill any gap, so the interview starts even without the model.
+    May return fewer than `count`, or none when the model is out of reach.
     """
     kind, difficulty = interview.kind, interview.difficulty
-    pool = bank.find(kind, difficulty, interview.topics)
-    random.shuffle(pool)
-    # Questions they have had before come last, and only if new ones run out.
-    pool.sort(key=lambda q: q.key in seen)
-    unseen = sum(q.key not in seen for q in pool)
-    if unseen >= count:
-        pool = pool[:unseen]
-
     written_before = (
         InterviewItem.objects.filter(interview__user=interview.user)
         .exclude(topic__in=bank.TOPIC_LABELS)
+        .exclude(status=Item.PENDING)
         .order_by("-id")
         .values_list("question", flat=True)[:MAX_ASKED_BEFORE]
     )
+    asked_before = dict.fromkeys([*asked_here, *written_before])
+    skills = ", ".join(bank.topic_label(t) for t in interview.topics or bank.TOPIC_LABELS)
+    job = _job_text(interview) or f"<job>\nBackend developer working with {skills}\n</job>\n\n"
     listing = "\n".join(f"{n}. [{bank.topic_label(q.topic)}] {q.text}" for n, q in enumerate(pool))
     try:
         reply = llm.ask(
             prompts.JOB_QUESTIONS_SYSTEM,
-            f"{_job_text(interview)}Type: {interview.get_kind_display()}\n"
+            f"{job}Type: {interview.get_kind_display()}\n"
             f"Difficulty: {interview.get_difficulty_display()}\nQuestions needed: {count}\n"
-            f"From the bank: {round(count * BANK_SHARE)}\n\n"
-            f"Asked before:\n{chr(10).join(written_before) or 'nothing'}\n\nBank:\n{listing}",
+            f"From the bank: {round(count * BANK_SHARE) if pool else 0}\n\n"
+            f"Asked before:\n{chr(10).join(asked_before) or 'nothing'}\n\nBank:\n{listing}",
             "job_questions",
             prompts.JOB_QUESTIONS_SCHEMA,
             model=settings.INTERVIEW_REPORT_MODEL,
-            timeout=30,
+            timeout=40,
         )["questions"]
     except llm.LLMUnavailable:
-        reply = []
+        return []
 
-    chosen = {}
+    questions = []
     for entry in reply:
         number, text = entry["bank_number"], entry["question"].strip()
         if 0 <= number < len(pool):
-            question = pool[number]
+            questions.append(pool[number])
         elif 0 < len(text) <= MAX_QUESTION_LENGTH:
             skill = entry["skill"].strip()[:40] or "This job"
-            question = bank.written(text, skill, kind, difficulty)
-        else:
-            continue
-        chosen.setdefault(question.key, question)
-    for question in pool:
-        chosen.setdefault(question.key, question)
-    return list(chosen.values())[:count]
+            questions.append(bank.written(text, skill, kind, difficulty))
+    return questions
 
 
-def start(user, kind, difficulty, topics, count, job_title="", company="", job_description=""):
+def _more_questions(interview, count):
+    """Questions not asked in this interview yet: about the job if there is one,
+    otherwise random ones from the bank. Each source fills in for the other."""
+    here = dict(interview.items.values_list("question_key", "question")) if interview.pk else {}
     seen = set(
-        InterviewItem.objects.filter(interview__user=user).values_list("question_key", flat=True)
+        InterviewItem.objects.filter(interview__user=interview.user)
+        .exclude(status=Item.PENDING)
+        .values_list("question_key", flat=True)
     )
+    pool = [
+        q
+        for q in bank.shuffled(interview.kind, interview.difficulty, interview.topics, seen)
+        if q.key not in here
+    ]
+    if interview.job_title or interview.job_description:
+        unseen = [q for q in pool if q.key not in seen]
+        # Ones they have had before are offered only if new ones run out.
+        offered = unseen if len(unseen) >= count else pool
+        questions = _write_questions(interview, count, offered, here.values()) + pool
+    elif len(pool) < count:
+        asked = [*here.values(), *(q.text for q in pool)]
+        questions = pool + _write_questions(interview, count - len(pool), [], asked)
+    else:
+        questions = pool
+    unique = {q.key: q for q in questions if q.key not in here}
+    return list(unique.values())[:count]
+
+
+def _line_up(interview, questions, first_brief=None):
+    start_at = interview.items.count()
+    InterviewItem.objects.bulk_create(
+        InterviewItem(
+            interview=interview,
+            order=start_at + n,
+            question_key=q.key,
+            topic=q.topic,
+            question=q.text,
+            brief=(first_brief or {}) if n == 0 else {},
+        )
+        for n, q in enumerate(questions)
+    )
+
+
+def start(user, kind, difficulty, topics, minutes, job_title="", company="", job_description=""):
     interview = Interview(
         user=user,
         kind=kind,
         difficulty=difficulty,
         topics=topics,
+        duration_minutes=minutes,
         job_title=job_title,
         company=company,
         job_description=job_description,
     )
-    if job_title or job_description:
-        questions = _questions_for_job(interview, count, seen)
-    else:
-        questions = bank.pick(kind, difficulty, topics, count, seen)
-    briefs = {} if kind == bank.THEORY else _briefs_for(questions)
+    questions = _more_questions(interview, math.ceil(minutes / MINUTES_PER_QUESTION[kind]))
+    brief = None if kind == bank.THEORY else _brief_for(questions[0])
 
     with transaction.atomic():
-        interview.save()
-        InterviewItem.objects.bulk_create(
-            InterviewItem(
-                interview=interview,
-                order=order,
-                question_key=q.key,
-                topic=q.topic,
-                question=q.text,
-                brief=briefs.get(q.key, {}),
-            )
-            for order, q in enumerate(questions)
-        )
+        interview.save()  # the clock starts here, once everything is ready
+        _line_up(interview, questions, brief)
+        _say(interview, Msg.Kind.GREETING, _greeting(interview))
         _ask_next(interview)
     return interview
+
+
+def _prepare_next(interview):
+    """Gets the next question ready while the candidate waits for a reply anyway."""
+    left = interview.seconds_left
+    if left is not None and left < SECONDS_WORTH_STARTING[interview.kind]:
+        return
+    pending = interview.items.filter(status=Item.PENDING)
+    item = pending.first()
+    if item is None and left is not None:
+        questions = _more_questions(interview, MORE_AT_ONCE)
+        with transaction.atomic():
+            Interview.objects.select_for_update().get(pk=interview.pk)
+            if not pending.exists():  # another tab may have done the same
+                _line_up(interview, questions)
+        item = pending.first()
+    if item and interview.kind != bank.THEORY and not item.brief:
+        item.brief = _brief_for(
+            bank.BankQuestion(
+                item.question_key, item.topic, interview.kind, interview.difficulty, item.question
+            )
+        )
+        item.save(update_fields=["brief"])
+
+
+HOW_IT_WORKS = {
+    bank.THEORY: "I'll ask a question and you answer out loud. If something is missing, I'll ask "
+    "about it before we move on.",
+    bank.CODING: "Write your code in the editor and talk me through it as you go. Press send when "
+    "you're happy with it.",
+    bank.SYSTEM_DESIGN: "Sketch your design on the whiteboard and explain it as you go. Press send "
+    "when you're happy with it.",
+}
+
+
+def _greeting(interview):
+    name = interview.user.full_name.split()[:1]
+    about = ""
+    if job := " at ".join(t for t in (interview.job_title, interview.company) if t):
+        about = f" to practise for {job}"
+    elif interview.topics and len(interview.topics) < len(bank.TOPIC_LABELS):
+        labels = [bank.topic_label(t) for t in interview.topics]
+        about = " on " + " and ".join(filter(None, [", ".join(labels[:-1]), labels[-1]]))
+    return (
+        f"Hi{' ' + name[0] if name else ''}, I'm OvynAI, and I'll be your interviewer today. "
+        f"We have {interview.duration_minutes} minutes for a {interview.get_kind_display().lower()} "
+        f"interview{about}.\n\n{HOW_IT_WORKS[interview.kind]} If a question isn't clear, just ask "
+        "me. Let's start."
+    )
+
+
+def _goodbye(interview):
+    left = interview.seconds_left
+    if left == 0:
+        reason = "That's all the time we have."
+    elif left is not None and left < SECONDS_WORTH_STARTING[interview.kind]:
+        reason = "There isn't enough time left for another question, so let's stop here."
+    else:
+        reason = "That was my last question."
+    return f"{reason} Thanks for talking it through with me. I'll write your report now."
 
 
 def _question_text(item):
@@ -184,21 +266,20 @@ def _question_text(item):
 
 
 def _ask_next(interview):
+    """Asks the next question, or says goodbye when time or questions have run out."""
+    left = interview.seconds_left
     item = interview.items.filter(status=Item.PENDING).first()
-    if item is None:
+    if item is None or (left is not None and left < SECONDS_WORTH_STARTING[interview.kind]):
+        _say(interview, Msg.Kind.CLOSING, _goodbye(interview))
         return
     item.status = Item.ACTIVE
     item.save(update_fields=["status"])
-    _say(item, Msg.Kind.QUESTION, _question_text(item))
+    _say(interview, Msg.Kind.QUESTION, _question_text(item), item)
 
 
-def _say(item, kind, text):
+def _say(interview, kind, text, item=None):
     return Msg.objects.create(
-        interview_id=item.interview_id,
-        item=item,
-        role=Msg.Role.INTERVIEWER,
-        kind=kind,
-        text=text,
+        interview=interview, item=item, role=Msg.Role.INTERVIEWER, kind=kind, text=text
     )
 
 
@@ -257,17 +338,19 @@ def answer(interview, text, workspace, by_voice, last_message_id):
             by_voice=by_voice,
         )
 
-    left = MAX_FOLLOW_UPS - item.follow_ups
-    try:
-        turn = llm.ask(
-            prompts.TURN_SYSTEM,
-            f"{_job_text(interview, with_description=False)}{_context(item)}\n\nFollow-ups left: {left}\n"
-            f"Clarifications left: {MAX_CLARIFICATIONS - item.clarifications}",
-            "turn",
-            prompts.TURN_SCHEMA,
-        )
-    except llm.LLMUnavailable:
-        turn = None
+    over = interview.time_is_up
+    left = 0 if over else MAX_FOLLOW_UPS - item.follow_ups
+    prompt = (
+        f"{_job_text(interview, with_description=False)}{_context(item)}\n\nFollow-ups left: {left}\n"
+        f"Clarifications left: {0 if over else MAX_CLARIFICATIONS - item.clarifications}"
+    )
+    with ThreadPoolExecutor(1) as pool:  # the worker must not touch the database
+        reply = pool.submit(llm.ask, prompts.TURN_SYSTEM, prompt, "turn", prompts.TURN_SCHEMA)
+        _prepare_next(interview)
+        try:
+            turn = reply.result()
+        except llm.LLMUnavailable:
+            turn = None
 
     with transaction.atomic():
         try:
@@ -280,26 +363,35 @@ def answer(interview, text, workspace, by_voice, last_message_id):
 
 
 def _react(item, turn, follow_ups_left):
+    interview = item.interview
     assessment = turn["assessment"] if turn else None
     reply = (turn["reply"].strip() if turn else "") or "Thanks, I have noted that."
+    explain = assessment == "clarification" and item.clarifications < MAX_CLARIFICATIONS
+    follow_up = assessment in ("partial", "incorrect", "no_answer") and follow_ups_left > 0
 
-    if assessment == "clarification" and item.clarifications < MAX_CLARIFICATIONS:
+    if (explain or follow_up) and interview.time_is_up:
+        # The reply expects an answer there is no time for, so it stays unsaid.
+        _close(item, Item.UNANSWERED if explain and not item.follow_ups else Item.ANSWERED)
+        _ask_next(interview)
+        return
+
+    if explain:
         item.clarifications += 1
         item.save(update_fields=["clarifications"])
-        _say(item, Msg.Kind.REMARK, reply)
+        _say(interview, Msg.Kind.REMARK, reply, item)
         return
 
-    if assessment in ("partial", "incorrect", "no_answer") and follow_ups_left > 0:
+    if follow_up:
         item.follow_ups += 1
         item.save(update_fields=["follow_ups"])
-        _say(item, Msg.Kind.FOLLOW_UP, reply)
+        _say(interview, Msg.Kind.FOLLOW_UP, reply, item)
         return
 
-    _say(item, Msg.Kind.REMARK, reply)
+    _say(interview, Msg.Kind.REMARK, reply, item)
     only_message = item.messages.filter(role=Msg.Role.CANDIDATE).count() == 1
     skipped = assessment == "move_on" and only_message
     _close(item, Item.SKIPPED if skipped else Item.ANSWERED)
-    _ask_next(item.interview)
+    _ask_next(interview)
 
 
 def _close(item, status):
@@ -308,17 +400,24 @@ def _close(item, status):
 
 
 def skip(interview, last_message_id):
+    """Moves on from the open question, by choice or because time ran out."""
+    _prepare_next(interview)
     with transaction.atomic():
         interview, item = _lock_active(interview.pk, last_message_id)
         answered = item.messages.filter(kind=Msg.Kind.ANSWER).exists()
+        if interview.time_is_up:
+            text, unanswered = "Time ran out.", Item.UNANSWERED
+        else:
+            text = "You moved on to the next question." if answered else "You skipped this question."
+            unanswered = Item.SKIPPED
         Msg.objects.create(
             interview=interview,
             item=item,
             role=Msg.Role.CANDIDATE,
             kind=Msg.Kind.SKIP,
-            text="You moved on to the next question." if answered else "You skipped this question.",
+            text=text,
         )
-        _close(item, Item.ANSWERED if answered else Item.SKIPPED)
+        _close(item, Item.ANSWERED if answered else unanswered)
         _ask_next(interview)
 
 
@@ -365,17 +464,20 @@ def end(interview):
 def write_report(interview):
     """Assesses every question that was asked, then the interview as a whole.
 
-    Raises LLMUnavailable if the model cannot be reached. Finished question
-    assessments are kept, so trying again only redoes what is missing.
+    One call marks at most LLM_WORKERS questions, so that a long interview does
+    not outlast the request. Returns (marked, asked) while there is more to do,
+    and None once the report is written. Raises LLMUnavailable if the model
+    cannot be reached; finished assessments are kept for the next try.
     """
     if interview.report is not None:
-        return
+        return None
     items = list(
         interview.items.exclude(status=Item.PENDING)
         .select_related("interview")
         .prefetch_related("messages")
     )
-    todo = [i for i in items if i.evaluation is None]
+    unmarked = [i for i in items if i.evaluation is None]
+    todo = unmarked[:LLM_WORKERS]
     contexts = [_context(i) for i in todo]  # read here: workers must not touch the database
 
     failed = False
@@ -389,6 +491,8 @@ def write_report(interview):
                 failed = True
     if failed:
         raise llm.LLMUnavailable
+    if len(unmarked) > len(todo):
+        return len(items) - len(unmarked) + len(todo), len(items)
 
     scores = [i.evaluation["score"] for i in items if i.evaluation["score"] is not None]
     if any(i.status == Item.ANSWERED for i in items):
@@ -411,6 +515,7 @@ def write_report(interview):
     interview.report = report
     interview.score = round(sum(scores) / len(scores) * 10) if scores else None
     interview.save(update_fields=["report", "score"])
+    return None
 
 
 def _assessment_text(item):

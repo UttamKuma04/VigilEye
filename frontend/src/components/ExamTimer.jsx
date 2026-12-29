@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import useCountdown from "../lib/useCountdown";
 
 function format(ms) {
   const totalSeconds = Math.max(0, Math.floor(ms / 1000));
@@ -15,21 +15,7 @@ function urgency(ms) {
   return ms <= 300_000 ? "low" : "plenty";
 }
 
-export default function ExamTimer({ endsAt, onExpire }) {
-  const [remaining, setRemaining] = useState(() => new Date(endsAt) - new Date());
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      const left = new Date(endsAt) - new Date();
-      setRemaining(left);
-      if (left <= 0) {
-        clearInterval(interval);
-        onExpire?.();
-      }
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [endsAt, onExpire]);
-
+export function TimeLeft({ ms: remaining }) {
   return (
     <span
       className="ex-timer"
@@ -40,4 +26,8 @@ export default function ExamTimer({ endsAt, onExpire }) {
       {format(remaining)}
     </span>
   );
+}
+
+export default function ExamTimer({ endsAt, onExpire }) {
+  return <TimeLeft ms={useCountdown(endsAt, onExpire)} />;
 }

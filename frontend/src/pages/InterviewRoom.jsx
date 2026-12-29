@@ -22,6 +22,7 @@ import {
 } from "../services/interviews";
 
 const VOICE_KEY = "interview-voice";
+const GOODBYE_MS = 12_000; // more than enough to finish the closing line
 const draftKey = (item) => `interview-draft-${item.id}`;
 
 function startingWorkspace(kind, item) {
@@ -75,12 +76,15 @@ export default function InterviewRoom() {
   const [pending, setPending] = useState(null);
   const [voiceOn, setVoiceOn] = useState(() => localStorage.getItem(VOICE_KEY) !== "off");
   const [begun, setBegun] = useState(false);
+  const [endsAt, setEndsAt] = useState(null); // on this browser's clock; null when not timed
+  const [marking, setMarking] = useState(null); // { marked, asked } while a long report is written
   const [text, setText] = useState("");
   const [workspace, setWorkspace] = useState(null); // { itemId, value }
 
   // Dictated phrases can arrive while a send is already in progress, so the
   // answer is read from here rather than from the render that started it.
   const draft = useRef({ text: "", byVoice: false, typed: false });
+  const timeUp = useRef(false);
 
   const writeText = useCallback((value, byVoice, typed = false) => {
     draft.current = { text: value, byVoice, typed };
@@ -108,6 +112,10 @@ export default function InterviewRoom() {
     },
   });
   const { speak, hush: stopSpeaking, speakingId, start: startListening } = voice;
+  const talking = useRef(false);
+  useEffect(() => {
+    talking.current = speakingId !== null;
+  });
 
   const item = interview?.items.find((i) => i.status === "ACTIVE");
   // Going quiet over code or a diagram means working, not finished.
@@ -133,6 +141,7 @@ export default function InterviewRoom() {
           return;
         }
         setInterview(data);
+        if (data.seconds_left !== null) setEndsAt(Date.now() + data.seconds_left * 1000);
         // Browsers allow sound only after a click on this page load. Coming
         // from another page there was one; after a refresh, Continue is it.
         if (navigator.userActivation?.hasBeenActive ?? route?.fresh) begin(data.messages);
@@ -163,13 +172,15 @@ export default function InterviewRoom() {
     Boolean(hasWorkspace && item && workspace) &&
     !sameWork(workspace.value, startingWorkspace(interview.kind, item));
 
-  function showUpdate(updated) {
-    const lines = newInterviewerLines(interview.messages, updated.messages);
+  function showUpdate(updated, before = interview) {
+    const lines = newInterviewerLines(before.messages, updated.messages);
     updated.items
       .filter((i) => i.status !== "ACTIVE")
       .forEach((i) => localStorage.removeItem(draftKey(i)));
     setInterview(updated);
     const over = !updated.items.some((i) => i.status === "ACTIVE");
+    // Time ran out while this reply was on its way, so what it asks is moot.
+    if (!over && timeUp.current) return handleSkip(updated);
     if (over) voice.stop(); // first, so the closing line outlives the call
     if (voiceOn) speak(lines);
     if (over) return finish();
@@ -215,14 +226,22 @@ export default function InterviewRoom() {
     }
   }
 
-  async function handleSkip() {
+  /** Sends whatever they have by then; the interviewer takes it from there. */
+  function handleTimeUp() {
+    timeUp.current = true;
+    if (busy !== null || !item) return;
+    if (text.trim() || voice.interim || workspaceChanged) handleSend();
+    else handleSkip();
+  }
+
+  async function handleSkip(from = interview) {
     stopSpeaking();
     setError("");
     setBusy("skip");
     try {
-      const updated = await skipQuestion(interviewId, interview.messages.at(-1).id);
+      const updated = await skipQuestion(interviewId, from.messages.at(-1).id);
       writeText("", false);
-      showUpdate(updated);
+      showUpdate(updated, from);
     } catch (err) {
       recover(err, "That didn’t work. Try skipping again.");
     }
@@ -233,8 +252,13 @@ export default function InterviewRoom() {
     setBusy("report");
     voice.stop();
     try {
-      await finishInterview(interviewId);
+      await finishInterview(interviewId, setMarking);
       interview.items.forEach((i) => localStorage.removeItem(draftKey(i)));
+      // Leaving the page would cut the goodbye short.
+      const patience = Date.now() + GOODBYE_MS;
+      while (talking.current && Date.now() < patience) {
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      }
       navigate(`/interviews/${interviewId}/report`, { replace: true });
     } catch (err) {
       setError(describeApiError(err, "We couldn’t write your report. Try again in a moment."));
@@ -265,7 +289,9 @@ export default function InterviewRoom() {
   const thinking = {
     answer: "",
     skip: "Finding the next one",
-    report: "Writing your report. Give me a few seconds.",
+    report: marking
+      ? `Reading your answers, ${marking.marked} of ${marking.asked} done`
+      : "Writing your report. Give me a few seconds.",
   }[busy];
   const mood = busy
     ? "think"
@@ -313,8 +339,10 @@ export default function InterviewRoom() {
         <Stage
           mood={mood}
           number={item ? item.order + 1 : interview.items.length}
-          total={interview.question_count}
           topic={item?.topic_label}
+          endsAt={endsAt}
+          minutes={interview.duration_minutes}
+          onTimeUp={handleTimeUp}
           compact={Boolean(workspaceReady)}
         />
 
@@ -342,7 +370,7 @@ export default function InterviewRoom() {
           {item && !begun ? (
             <Flex className="iv-composer" direction="column" align="center" gap="3">
               <Text align="center">
-                OvynAI will say the question again, then it’s your turn.
+                OvynAI will repeat its last words, then it’s your turn. The clock is still running.
               </Text>
               <Button size="3" onClick={() => begin(interview.messages)}>
                 Carry on
@@ -358,7 +386,7 @@ export default function InterviewRoom() {
               busy={busy !== null}
               sendLabel={workspaceChanged ? "Send with my work" : "Send answer"}
               onSend={() => handleSend()}
-              onSkip={handleSkip}
+              onSkip={() => handleSkip()}
             />
           ) : (
             busy !== "report" && (
@@ -384,8 +412,8 @@ function EndButton({ onEnd, disabled }) {
       <AlertDialog.Content maxWidth="420px">
         <AlertDialog.Title>Stop here?</AlertDialog.Title>
         <AlertDialog.Description size="3">
-          You’ll get a report on what you’ve answered so far. You can’t come back to the other
-          questions.
+          You’ll get a report on what you’ve answered so far. You can’t use the rest of your time
+          later.
         </AlertDialog.Description>
         <Flex gap="3" mt="5" justify="end" wrap="wrap-reverse">
           <AlertDialog.Cancel>

@@ -1,5 +1,6 @@
 import asyncio
 import json
+from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -7,6 +8,7 @@ import requests
 from asgiref.sync import async_to_sync
 from channels.testing import WebsocketCommunicator
 from django.core.cache import cache
+from django.db.models import F
 from django.test import SimpleTestCase, TransactionTestCase, override_settings
 from livekit.api import TokenVerifier
 from rest_framework.test import APIClient, APITestCase
@@ -63,6 +65,12 @@ class BankTests(SimpleTestCase):
         self.assertEqual(len(questions), len(numbered))
         self.assertEqual(len({q.key for q in questions}), len(questions))
 
+    def test_every_entry_is_a_whole_question(self):
+        for question in bank.all_questions():
+            with self.subTest(question.text):
+                self.assertRegex(question.text, r"^[A-Z].*[^?]\?$")
+                self.assertGreaterEqual(len(question.text.split()), 5)
+
     def test_every_topic_kind_and_difficulty_has_questions(self):
         for topic in bank.TOPIC_LABELS:
             for kind in (bank.THEORY, bank.CODING, bank.SYSTEM_DESIGN):
@@ -73,12 +81,12 @@ class BankTests(SimpleTestCase):
         parsed = bank.parse_bank("## SQL\n### Coding (queries)\n#### Easy\n1. Use lru\\_cache.\n")
         self.assertEqual(parsed[0].text, "Use lru_cache.")
 
-    def test_pick_prefers_unseen_questions(self):
+    def test_questions_they_have_had_come_last(self):
         pool = bank.find(bank.SYSTEM_DESIGN, bank.EASY)
-        unseen = pool[:3]
         seen = {q.key for q in pool[3:]}
-        picked = bank.pick(bank.SYSTEM_DESIGN, bank.EASY, [], 3, seen)
-        self.assertEqual({q.key for q in picked}, {q.key for q in unseen})
+        shuffled = bank.shuffled(bank.SYSTEM_DESIGN, bank.EASY, [], seen)
+        self.assertEqual({q.key for q in shuffled[:3]}, {q.key for q in pool[:3]})
+        self.assertEqual(len(shuffled), len(pool))
 
 
 class HelperTests(SimpleTestCase):
@@ -129,12 +137,22 @@ class InterviewApiTests(APITestCase):
         self.addCleanup(patcher.stop)
         return fake
 
-    def start(self, kind="THEORY", count=2):
+    def start(self, kind="THEORY", **extra):
         response = self.client.post(
-            "/api/interviews/", {"kind": kind, "difficulty": "EASY", "count": count}, format="json"
+            "/api/interviews/", {"kind": kind, "difficulty": "EASY", **extra}, format="json"
         )
         self.assertEqual(response.status_code, 201, response.data)
         return response.data
+
+    def skip(self, data):
+        return self.client.post(
+            f"/api/interviews/{data['id']}/skip/",
+            {"last_message_id": data["messages"][-1]["id"]},
+            format="json",
+        ).data
+
+    def pass_time(self, data, **time):
+        Interview.objects.filter(pk=data["id"]).update(started_at=F("started_at") - timedelta(**time))
 
     def answer(self, data, text="my answer", **extra):
         return self.client.post(
@@ -143,15 +161,130 @@ class InterviewApiTests(APITestCase):
             format="json",
         )
 
+    def meanwhile(self, happens):
+        """Makes something happen while the model is thinking about an answer."""
+        return patch("interviews.engine._prepare_next", side_effect=lambda _: happens())
+
     def kinds(self, data):
-        return [m["kind"] for m in data["messages"]]
+        """What was said after the greeting, which every interview opens with."""
+        kinds = [m["kind"] for m in data["messages"]]
+        self.assertEqual(kinds[0], "GREETING")
+        return kinds[1:]
 
     def test_start_asks_the_first_question_word_for_word(self):
         data = self.start()
         self.assertEqual(self.kinds(data), ["QUESTION"])
-        self.assertEqual(data["question_count"], 2)
         self.assertEqual(len(data["items"]), 1)  # the next question is not leaked
-        self.assertIn(data["messages"][0]["text"], {q.text for q in bank.find("THEORY", "EASY")})
+        self.assertEqual(data["question_count"], 1)
+        self.assertIn(data["messages"][1]["text"], {q.text for q in bank.find("THEORY", "EASY")})
+
+    def test_greeting_fits_the_session(self):
+        self.use(FakeLLM())
+        plain = self.start()["messages"][0]
+        self.assertIsNone(plain["item"])
+        self.assertIn("Hi, I'm OvynAI", plain["text"])
+        self.assertIn("30 minutes for a theory interview.", plain["text"])
+
+        self.user.full_name = "Asha Rao"
+        self.user.save()
+        chosen = self.start("CODING", minutes=45, topics=["sql", "django", "python"])
+        text = chosen["messages"][0]["text"]
+        self.assertIn("Hi Asha,", text)
+        self.assertIn("45 minutes for a coding interview on Django, Python and SQL.", text)
+        self.assertIn("editor", text)
+        job = self.start_for_job(minutes=60).data["messages"][0]["text"]
+        self.assertIn("60 minutes", job)
+        self.assertIn("to practise for Backend Developer at Acme.", job)
+
+    def test_only_the_offered_lengths_are_accepted(self):
+        payload = {"kind": "THEORY", "difficulty": "EASY", "minutes": 600}
+        self.assertEqual(self.client.post("/api/interviews/", payload, format="json").status_code, 400)
+
+    def test_clock_runs_from_the_start(self):
+        data = self.start(minutes=45)
+        self.assertEqual(data["duration_minutes"], 45)
+        self.assertAlmostEqual(data["seconds_left"], 45 * 60, delta=5)
+        self.pass_time(data, minutes=40)
+        left = self.client.get(f"/api/interviews/{data['id']}/").data["seconds_left"]
+        self.assertAlmostEqual(left, 5 * 60, delta=5)
+
+    def test_answer_after_time_gets_no_follow_up_and_ends_the_interview(self):
+        fake = self.use(FakeLLM("correct"))
+        data = self.start()
+        self.pass_time(data, minutes=31)
+        data = self.answer(data).data
+        self.assertEqual(self.kinds(data), ["QUESTION", "ANSWER", "REMARK", "CLOSING"])
+        self.assertIn("Follow-ups left: 0", dict(fake.calls)["turn"])
+        self.assertIn("all the time we have", data["messages"][-1]["text"])
+        self.assertEqual(data["seconds_left"], 0)
+        self.assertFalse([i for i in data["items"] if i["status"] == "ACTIVE"])
+
+    def test_time_running_out_during_the_reply_drops_the_follow_up(self):
+        self.use(FakeLLM("partial"))
+        data = self.start()
+        with self.meanwhile(lambda: self.pass_time(data, minutes=31)):
+            after = self.answer(data).data
+        self.assertEqual(self.kinds(after), ["QUESTION", "ANSWER", "CLOSING"])
+        self.assertEqual(after["items"][0]["status"], "ANSWERED")
+
+    def test_question_open_when_time_runs_out_is_not_a_skip(self):
+        self.use(FakeLLM("correct", score=10))
+        data = self.answer(self.start()).data
+        self.pass_time(data, minutes=30)
+        data = self.skip(data)
+        self.assertEqual(self.kinds(data)[-2:], ["SKIP", "CLOSING"])
+        self.assertEqual([i["status"] for i in data["items"]], ["ANSWERED", "UNANSWERED"])
+        report = self.client.post(f"/api/interviews/{data['id']}/finish/").data
+        self.assertEqual(report["score"], 100)
+
+    def test_no_new_question_with_only_moments_left(self):
+        self.use(FakeLLM("correct"))
+        data = self.start("CODING")
+        self.pass_time(data, minutes=27)
+        data = self.answer(data).data
+        self.assertEqual(self.kinds(data)[-1], "CLOSING")
+        self.assertIn("enough time left", data["messages"][-1]["text"])
+
+    def test_questions_keep_coming_until_time_is_up(self):
+        fake = self.use(FakeLLM(questions=[(-1, "SQL", f"What is written {n}?") for n in range(3)]))
+        # The bank holds two of these, so the rest have to be written.
+        data = self.start("SYSTEM_DESIGN", topics=["sql"])
+        self.assertEqual(InterviewItem.objects.filter(interview=data["id"]).count(), 3)
+        self.assertIn("working with SQL", dict(fake.calls)["job_questions"])
+        fake.questions = [(-1, "SQL", f"What is new {n}?") for n in range(3)]
+        for _ in range(5):
+            data = self.skip(data)
+            self.assertEqual(self.kinds(data)[-1], "QUESTION")
+        asked = [i["question"] for i in data["items"]]
+        self.assertEqual(len(set(asked)), 6)
+        self.assertIn(asked[0], dict(fake.calls)["job_questions"])  # told not to repeat it
+
+    def test_interview_ends_when_no_more_questions_can_be_found(self):
+        with patch("interviews.engine.llm.ask", side_effect=llm.LLMUnavailable):
+            data = self.start("SYSTEM_DESIGN", topics=["sql"])
+            for _ in range(2):
+                data = self.skip(data)
+        self.assertEqual(self.kinds(data)[-1], "CLOSING")
+        self.assertIn("last question", data["messages"][-1]["text"])
+
+    def test_untimed_interviews_from_before_still_finish(self):
+        self.use(FakeLLM("correct"))
+        data = self.start()
+        Interview.objects.filter(pk=data["id"]).update(duration_minutes=None)
+        InterviewItem.objects.filter(interview=data["id"], order__gt=0).delete()
+        data = self.answer(data).data
+        self.assertIsNone(data["seconds_left"])
+        self.assertEqual(self.kinds(data)[-1], "CLOSING")
+
+    def test_questions_never_reached_are_not_counted_as_had(self):
+        data = self.start()
+        items = InterviewItem.objects.filter(interview=data["id"])
+        self.assertGreater(items.count(), 5)
+        with patch("interviews.engine.bank.shuffled", wraps=bank.shuffled) as shuffled:
+            self.start()
+        self.assertEqual(shuffled.call_args.args[3], {items.get(order=0).question_key})
+        listed = self.client.get("/api/interviews/").data
+        self.assertEqual([i["question_count"] for i in listed], [1, 1])
 
     def test_correct_answer_moves_to_the_next_question(self):
         self.use(FakeLLM("correct"))
@@ -178,7 +311,7 @@ class InterviewApiTests(APITestCase):
         self.use(FakeLLM(llm.LLMUnavailable()))
         data = self.answer(self.start(), "kept").data
         self.assertFalse(data["assessed"])
-        self.assertEqual(data["messages"][1]["text"], "kept")
+        self.assertEqual(data["messages"][2]["text"], "kept")
         self.assertEqual(self.kinds(data)[-1], "QUESTION")
 
     def test_stale_or_repeated_submit_is_rejected(self):
@@ -188,38 +321,37 @@ class InterviewApiTests(APITestCase):
         self.assertEqual(self.answer(data).status_code, 409)
 
     def test_reply_is_dropped_if_the_candidate_finished_meanwhile(self):
+        self.use(FakeLLM("correct"))
         data = self.start()
         interview = Interview.objects.get(pk=data["id"])
-
-        def finish_first(*args, **kwargs):
-            engine.end(interview)
-            return {"assessment": "correct", "reply": "late"}
-
-        self.use(finish_first)
-        self.assertEqual(self.kinds(self.answer(data).data), ["QUESTION", "ANSWER"])
+        with self.meanwhile(lambda: engine.end(interview)):
+            after = self.answer(data).data
+        self.assertEqual(self.kinds(after), ["QUESTION", "ANSWER"])
 
     def test_empty_answer_is_refused(self):
         self.assertEqual(self.answer(self.start(), "  ").status_code, 400)
 
     def test_code_reaches_the_interviewer_and_untouched_work_survives(self):
         fake = self.use(FakeLLM("partial"))
-        data = self.start("CODING", 1)
+        data = self.start("CODING")
         self.assertEqual(data["items"][0]["starter_code"], BRIEF["starter_code"])
         data = self.answer(data, "", workspace={"code": "return 42", "output": "42"}).data
         self.assertIn("return 42", dict(fake.calls)["turn"])
-        self.assertTrue(data["messages"][1]["has_workspace"])
+        self.assertTrue(data["messages"][2]["has_workspace"])
         self.assertEqual(data["items"][0]["workspace"]["code"], "return 42")
 
-    def test_briefs_are_written_once_per_question(self):
-        fake = self.use(FakeLLM())
-        everything = len(bank.find("SYSTEM_DESIGN", "EASY", ["sql"]))
-        for _ in range(2):
-            self.client.post(
-                "/api/interviews/",
-                {"kind": "SYSTEM_DESIGN", "difficulty": "EASY", "topics": ["sql"]},
-                format="json",
-            )
-        self.assertEqual(len(fake.calls), everything)
+    def test_briefs_are_written_when_needed_and_only_once(self):
+        fake = self.use(FakeLLM("partial", "correct"))
+        briefs = lambda: [name for name, _ in fake.calls].count("brief")
+        data = self.start("SYSTEM_DESIGN", topics=["sql"])
+        self.assertEqual(briefs(), 1)
+        data = self.answer(data).data
+        self.assertEqual(briefs(), 2)  # the next one, during the first reply
+        data = self.answer(data).data
+        self.assertIn("Build it.", data["messages"][-1]["text"])
+        self.assertEqual(briefs(), 2)
+        self.start("SYSTEM_DESIGN", topics=["sql"])
+        self.assertEqual(briefs(), 2)
 
     JOB = {
         "job_title": "Backend Developer",
@@ -227,8 +359,8 @@ class InterviewApiTests(APITestCase):
         "job_description": "You will own our Celery queues.",
     }
 
-    def start_for_job(self, count=2, **extra):
-        payload = {"kind": "THEORY", "difficulty": "EASY", "count": count, **self.JOB, **extra}
+    def start_for_job(self, **extra):
+        payload = {"kind": "THEORY", "difficulty": "EASY", **self.JOB, **extra}
         return self.client.post("/api/interviews/", payload, format="json")
 
     def asked(self, response):
@@ -252,7 +384,7 @@ class InterviewApiTests(APITestCase):
                 ]
             )
         )
-        response = self.start_for_job(count=3)
+        response = self.start_for_job()
         self.assertEqual(response.status_code, 201, response.data)
         self.assertEqual(response.data["job_title"], "Backend Developer")
         self.assertNotIn("job_description", response.data)
@@ -261,8 +393,9 @@ class InterviewApiTests(APITestCase):
         asked = self.asked(response)
         in_bank = {q.text for q in bank.find("THEORY", "EASY")}
         self.assertEqual(asked[0], "How do you make a Celery task safe to run twice?")
-        self.assertLessEqual(set(asked[1:]), in_bank)  # the last one fills the gap
-        self.assertEqual(len(set(asked)), 3)
+        self.assertLessEqual(set(asked[1:]), in_bank)  # these fill the gaps
+        self.assertEqual(len(asked), 10)
+        self.assertEqual(len(set(asked)), 10)
 
         prompt = dict(fake.calls)["job_questions"]
         self.assertIn("own our Celery queues", prompt)
@@ -272,13 +405,15 @@ class InterviewApiTests(APITestCase):
 
     def test_job_coding_question_gets_a_brief(self):
         self.use(FakeLLM(questions=[(-1, "React hooks", "Write a hook that debounces a value.")]))
-        data = self.start_for_job(kind="CODING", count=1).data
+        data = self.start_for_job(kind="CODING").data
         self.assertEqual(data["items"][0]["starter_code"], BRIEF["starter_code"])
-        self.assertIn("debounces a value.\n\nBuild it.", data["messages"][0]["text"])
+        self.assertIn("debounces a value.\n\nBuild it.", data["messages"][1]["text"])
 
     def test_job_interview_still_starts_without_the_model(self):
         with patch("interviews.engine.llm.ask", side_effect=llm.LLMUnavailable):
-            first, second = self.start_for_job(count=10), self.start_for_job(count=10)
+            first = self.start_for_job()
+            InterviewItem.objects.filter(interview=first.data["id"]).update(status="ANSWERED")
+            second = self.start_for_job()
         self.assertEqual(len(set(self.asked(first))), 10)
         # New bank questions are used up before any comes back.
         self.assertFalse(set(self.asked(first)) & set(self.asked(second)))
@@ -305,24 +440,31 @@ class InterviewApiTests(APITestCase):
     def test_report_scores_answers_and_skips(self):
         self.use(FakeLLM("correct", score=8))
         data = self.answer(self.start()).data
-        skipped = self.client.post(
-            f"/api/interviews/{data['id']}/skip/",
-            {"last_message_id": data["messages"][-1]["id"]},
-            format="json",
-        ).data
-        self.assertEqual(self.kinds(skipped)[-1], "SKIP")
+        self.assertEqual(self.kinds(self.skip(data))[-2:], ["SKIP", "QUESTION"])
         report = self.client.post(f"/api/interviews/{data['id']}/finish/").data
-        self.assertEqual([i["evaluation"]["score"] for i in report["items"]], [8, 0])
+        self.assertEqual([i["evaluation"]["score"] for i in report["items"]], [8, 0, None])
         self.assertEqual(report["score"], 40)
         self.assertEqual(self.client.get(f"/api/interviews/{data['id']}/report/").data, report)
 
     def test_ending_early_does_not_score_the_open_question(self):
         self.use(FakeLLM("correct", score=10))
-        data = self.answer(self.start(count=3)).data
+        data = self.answer(self.start()).data
         report = self.client.post(f"/api/interviews/{data['id']}/finish/").data
         self.assertEqual([i["evaluation"]["score"] for i in report["items"]], [10, None])
         self.assertEqual(report["score"], 100)
-        self.assertEqual(report["question_count"], 3)
+
+    def test_long_interviews_are_marked_in_several_requests(self):
+        fake = self.use(FakeLLM())
+        data = self.start(minutes=60)
+        for _ in range(engine.LLM_WORKERS + 1):
+            data = self.skip(data)
+        url = f"/api/interviews/{data['id']}/finish/"
+        first = self.client.post(url)
+        self.assertEqual((first.status_code, first.data), (202, {"marked": 8, "asked": 10}))
+        second = self.client.post(url)
+        self.assertEqual(second.status_code, 200)
+        self.assertIsNotNone(second.data["report"])
+        self.assertEqual([name for name, _ in fake.calls].count("evaluation"), 10)
 
     def test_failed_report_can_be_retried(self):
         data = self.start()
@@ -349,7 +491,7 @@ class InterviewApiTests(APITestCase):
     def test_candidate_messages_cannot_be_spoken(self):
         self.use(FakeLLM("correct"))
         data = self.answer(self.start()).data
-        url = f"/api/interviews/{data['id']}/messages/{data['messages'][1]['id']}/audio/"
+        url = f"/api/interviews/{data['id']}/messages/{data['messages'][2]['id']}/audio/"
         self.assertEqual(self.client.get(url).status_code, 404)
 
 
@@ -359,7 +501,7 @@ class VoiceCallTests(APITestCase):
         cache.clear()
         self.user = User.objects.create_user("cand")
         self.client.force_authenticate(self.user)
-        self.interview = engine.start(self.user, "THEORY", "EASY", [], 1)
+        self.interview = engine.start(self.user, "THEORY", "EASY", [], 30)
         self.url = f"/api/interviews/{self.interview.pk}/voice/"
 
     def test_token_opens_one_private_room_with_the_agent(self):
@@ -459,8 +601,8 @@ class VoiceAgentTests(TransactionTestCase):
 
     def test_only_this_interviews_questions_can_be_spoken(self):
         user = User.objects.create_user("cand")
-        mine = engine.start(user, "THEORY", "EASY", [], 1)
-        other = engine.start(user, "THEORY", "EASY", [], 1)
+        mine = engine.start(user, "THEORY", "EASY", [], 30)
+        other = engine.start(user, "THEORY", "EASY", [], 30)
         ids = [mine.messages.first().pk, other.messages.first().pk]
         call = self.make_call(mine.pk)
         async_to_sync(call.speak)(ids)
@@ -469,7 +611,7 @@ class VoiceAgentTests(TransactionTestCase):
 
     def test_a_failed_line_still_opens_the_microphone(self):
         user = User.objects.create_user("cand")
-        interview = engine.start(user, "THEORY", "EASY", [], 1)
+        interview = engine.start(user, "THEORY", "EASY", [], 30)
         call = self.make_call(interview.pk)
         call.session.say.side_effect = RuntimeError("session closing")
         with self.assertLogs("interviews.voice_agent", "ERROR"):
@@ -526,7 +668,7 @@ class FakeUpstream:
 class TranscriptionTests(TransactionTestCase):
     def setUp(self):
         self.user = User.objects.create_user("cand")
-        self.interview = engine.start(self.user, "THEORY", "EASY", [], 1)
+        self.interview = engine.start(self.user, "THEORY", "EASY", [], 30)
 
     def socket(self, user, rate=48000):
         from config.asgi import application

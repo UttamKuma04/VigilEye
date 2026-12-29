@@ -59,7 +59,9 @@ export default function InterviewReport() {
 
   const { report } = data;
   const job = jobName(data);
-  const unasked = data.question_count - data.items.length;
+  const minutesUsed = Math.round((new Date(data.ended_at) - new Date(data.started_at)) / 60_000);
+  // An interview wraps up by itself in its last five minutes; before that they chose to stop.
+  const stoppedEarly = data.duration_minutes - minutesUsed > 5;
 
   return (
     <AppShell
@@ -80,6 +82,7 @@ export default function InterviewReport() {
             )}
             {KINDS[data.kind]}, {DIFFICULTIES[data.difficulty].toLowerCase()},{" "}
             {formatDateTime(data.started_at)}
+            {data.duration_minutes && `, ${data.duration_minutes} minutes`}
           </p>
         </PageHero>
       }
@@ -91,11 +94,10 @@ export default function InterviewReport() {
             <Text as="p" size="4" className="iv-summary">
               <Inline>{report.summary}</Inline>
             </Text>
-            {unasked > 0 && (
+            {stoppedEarly && (
               <Text as="p" style={{ margin: "12px 0 0" }}>
-                You stopped early, so {unasked} of {data.question_count} questions{" "}
-                {unasked === 1 ? "wasn’t" : "weren’t"} asked. Your score only covers what you were
-                asked.
+                You stopped with {data.duration_minutes - minutesUsed} of your{" "}
+                {data.duration_minutes} minutes left. Your score only covers what you were asked.
               </Text>
             )}
             <Grid columns={{ initial: "1", sm: "2" }} gap="6" mt="5">

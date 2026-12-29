@@ -10,7 +10,7 @@ class StartSerializer(serializers.Serializer):
     topics = serializers.MultipleChoiceField(
         choices=list(bank.TOPIC_LABELS.items()), required=False, default=list
     )
-    count = serializers.IntegerField(min_value=1, max_value=10, default=5)
+    minutes = serializers.ChoiceField(choices=[30, 45, 60], default=30)
     job_title = serializers.CharField(max_length=120, allow_blank=True, default="")
     company = serializers.CharField(max_length=120, allow_blank=True, default="")
     job_description = serializers.CharField(max_length=10_000, allow_blank=True, default="")
@@ -84,6 +84,7 @@ class InterviewSummarySerializer(serializers.ModelSerializer):
             "score",
             "has_report",
             "question_count",
+            "duration_minutes",
             "started_at",
             "ended_at",
         ]
@@ -93,23 +94,28 @@ class InterviewSummarySerializer(serializers.ModelSerializer):
 
 
 class InterviewSerializer(InterviewSummarySerializer):
-    """The live room. Questions not asked yet are counted, never sent."""
+    """The live room. Questions still in line are never sent."""
 
     question_count = serializers.SerializerMethodField()
     items = serializers.SerializerMethodField()
     messages = MessageSerializer(many=True, read_only=True)
+    # Not an end time: the browser's clock may be wrong.
+    seconds_left = serializers.IntegerField(read_only=True)
 
     class Meta(InterviewSummarySerializer.Meta):
-        fields = InterviewSummarySerializer.Meta.fields + ["items", "messages"]
+        fields = InterviewSummarySerializer.Meta.fields + ["seconds_left", "items", "messages"]
 
     item_serializer = ItemSerializer
 
     def get_question_count(self, obj):
-        return obj.items.count()
+        return self._asked(obj).count()
 
     def get_items(self, obj):
-        asked = obj.items.exclude(status=InterviewItem.Status.PENDING)
-        return self.item_serializer(asked, many=True).data
+        return self.item_serializer(self._asked(obj), many=True).data
+
+    @staticmethod
+    def _asked(obj):
+        return obj.items.exclude(status=InterviewItem.Status.PENDING)
 
 
 class ReportItemSerializer(ItemSerializer):

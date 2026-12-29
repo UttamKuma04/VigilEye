@@ -45,6 +45,9 @@ A question you write:
 - fits the interview type. Theory is answered by talking, coding by writing one short piece of code, and
   system design by drawing a system and explaining it.
 - matches the difficulty: easy is the basics, medium is everyday working knowledge, hard is trade-offs and failures.
+- is one complete question that ends with a question mark, never a topic or an instruction. For theory, such
+  as "What is ...?" or "Why does ...?"; for coding, "How would you write ...?"; for system design, "How would
+  you design ...?".
 - asks one thing, in at most 30 words, and makes sense when read aloud. No markdown, no lists, no hints.
 - can be set in the job's own work, but never assumes the candidate already works there or knows its systems.
 - is about professional skill only. Never ask about age, family, health, religion, nationality or pay.
@@ -98,10 +101,11 @@ BRIEF_SCHEMA = strict_object(
     runnable={"type": "boolean"},
 )
 
-BRIEF_SYSTEM = f"""You turn a terse interview question-bank entry into a clear task for a candidate.
-Keep exactly the task the entry names, at the stated difficulty. Never hint at the solution or approach.
+BRIEF_SYSTEM = f"""You add the details a candidate needs to an interview question.
+Keep exactly the task the question names, at the stated difficulty. Never hint at the solution or approach.
 
-statement: 1 to 3 plain sentences with what to build and any constraint or assumption needed. No markdown.
+statement: 1 to 3 plain sentences, read out straight after the question. Give the inputs, limits and
+assumptions it leaves open, and do not repeat the question or ask another. No markdown.
 For system design, give a concrete scenario with rough scale and what the candidate should cover.
 
 For coding also give:

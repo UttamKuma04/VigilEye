@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 from . import bank
 
@@ -30,6 +31,8 @@ class Interview(models.Model):
     company = models.CharField(max_length=120, blank=True)
     job_description = models.TextField(blank=True)
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.ACTIVE)
+    # Null for interviews from before they were timed, which had a set number of questions.
+    duration_minutes = models.PositiveSmallIntegerField(null=True, blank=True)
     started_at = models.DateTimeField(auto_now_add=True)
     ended_at = models.DateTimeField(null=True, blank=True)
 
@@ -42,6 +45,18 @@ class Interview(models.Model):
 
     def __str__(self):
         return f"{self.user.username} {self.kind} {self.difficulty} ({self.status})"
+
+    @property
+    def seconds_left(self):
+        """Never below zero; None when the interview is not timed."""
+        if self.duration_minutes is None:
+            return None
+        used = (timezone.now() - self.started_at).total_seconds()
+        return max(0, round(self.duration_minutes * 60 - used))
+
+    @property
+    def time_is_up(self):
+        return self.seconds_left == 0
 
 
 class InterviewItem(models.Model):
@@ -84,14 +99,19 @@ class InterviewMessage(models.Model):
         CANDIDATE = "CANDIDATE"
 
     class Kind(models.TextChoices):
+        GREETING = "GREETING"
         QUESTION = "QUESTION"
         FOLLOW_UP = "FOLLOW_UP"
         REMARK = "REMARK"
         ANSWER = "ANSWER"
         SKIP = "SKIP"
+        CLOSING = "CLOSING"
 
     interview = models.ForeignKey(Interview, on_delete=models.CASCADE, related_name="messages")
-    item = models.ForeignKey(InterviewItem, on_delete=models.CASCADE, related_name="messages")
+    # Null for the greeting and the goodbye, which belong to no question.
+    item = models.ForeignKey(
+        InterviewItem, on_delete=models.CASCADE, related_name="messages", null=True, blank=True
+    )
     role = models.CharField(max_length=12, choices=Role.choices)
     kind = models.CharField(max_length=12, choices=Kind.choices)
     text = models.TextField()
