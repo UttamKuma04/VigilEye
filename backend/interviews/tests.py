@@ -240,8 +240,11 @@ class InterviewApiTests(APITestCase):
     def test_no_new_question_with_only_moments_left(self):
         self.use(FakeLLM("correct"))
         data = self.start("CODING")
-        self.pass_time(data, minutes=27)
+        self.pass_time(data, minutes=28)
         data = self.answer(data).data
+        self.assertEqual(self.kinds(data)[-1], "QUESTION")  # the whole session is used
+        self.pass_time(data, seconds=70)
+        data = self.skip(data)
         self.assertEqual(self.kinds(data)[-1], "CLOSING")
         self.assertIn("enough time left", data["messages"][-1]["text"])
 
@@ -259,11 +262,22 @@ class InterviewApiTests(APITestCase):
         self.assertEqual(len(set(asked)), 6)
         self.assertIn(asked[0], dict(fake.calls)["job_questions"])  # told not to repeat it
 
-    def test_interview_ends_when_no_more_questions_can_be_found(self):
+    def test_questions_do_not_run_out_even_without_the_model(self):
         with patch("interviews.engine.llm.ask", side_effect=llm.LLMUnavailable):
             data = self.start("SYSTEM_DESIGN", topics=["sql"])
-            for _ in range(2):
+            for _ in range(15):
                 data = self.skip(data)
+                self.assertEqual(self.kinds(data)[-1], "QUESTION")
+        asked = [i["question"] for i in data["items"]]
+        self.assertEqual(len(set(asked)), 16)
+        in_sql = {q.text for q in bank.find("SYSTEM_DESIGN", None, ["sql"])}
+        self.assertEqual(set(asked[: len(in_sql)]), in_sql)  # their topic first
+
+    def test_interview_ends_politely_if_there_is_nothing_left_to_ask(self):
+        data = self.start()
+        InterviewItem.objects.filter(interview=data["id"], order__gt=0).delete()
+        with patch("interviews.engine._more_questions", return_value=[]):
+            data = self.skip(data)
         self.assertEqual(self.kinds(data)[-1], "CLOSING")
         self.assertIn("last question", data["messages"][-1]["text"])
 

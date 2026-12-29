@@ -60,8 +60,8 @@ export default function InterviewReport() {
   const { report } = data;
   const job = jobName(data);
   const minutesUsed = Math.round((new Date(data.ended_at) - new Date(data.started_at)) / 60_000);
-  // An interview wraps up by itself in its last five minutes; before that they chose to stop.
-  const stoppedEarly = data.duration_minutes - minutesUsed > 5;
+  // An interview wraps up by itself in its last minute; before that they chose to stop.
+  const stoppedEarly = data.duration_minutes - minutesUsed > 1;
 
   return (
     <AppShell

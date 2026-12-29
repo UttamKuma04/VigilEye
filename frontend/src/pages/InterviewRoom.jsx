@@ -22,6 +22,9 @@ import {
 } from "../services/interviews";
 
 const VOICE_KEY = "interview-voice";
+// With the voice off, how long each word holds back the line after it.
+const READ_WORD_MS = 200;
+const READ_LIMIT_MS = 7000;
 const GOODBYE_MS = 12_000; // more than enough to finish the closing line
 const draftKey = (item) => `interview-draft-${item.id}`;
 
@@ -55,12 +58,12 @@ function sameWork(a, b) {
 /** What the interviewer has said since the candidate last answered. */
 function currentLines(messages) {
   const last = messages.findLastIndex((m) => m.role === "CANDIDATE");
-  return messages.slice(last + 1).map((m) => m.id);
+  return messages.slice(last + 1);
 }
 
 const newInterviewerLines = (before, after) => {
   const last = before.at(-1)?.id ?? 0;
-  return after.filter((m) => m.id > last && m.role === "INTERVIEWER").map((m) => m.id);
+  return after.filter((m) => m.id > last && m.role === "INTERVIEWER");
 };
 
 export default function InterviewRoom() {
@@ -77,6 +80,9 @@ export default function InterviewRoom() {
   const [voiceOn, setVoiceOn] = useState(() => localStorage.getItem(VOICE_KEY) !== "off");
   const [begun, setBegun] = useState(false);
   const [endsAt, setEndsAt] = useState(null); // on this browser's clock; null when not timed
+  const [queue, setQueue] = useState([]); // lines being said, in order
+  const [readingId, setReadingId] = useState(null); // the line being "said" with the voice off
+  const reading = useRef(null);
   const [marking, setMarking] = useState(null); // { marked, asked } while a long report is written
   const [text, setText] = useState("");
   const [workspace, setWorkspace] = useState(null); // { itemId, value }
@@ -101,7 +107,7 @@ export default function InterviewRoom() {
 
   const voice = useVoice({
     interviewId,
-    busy: busy !== null,
+    busy: busy !== null || readingId !== null,
     onPhrase: appendPhrase,
     onTurn: () => {
       const { text: said, typed } = draft.current;
@@ -111,7 +117,34 @@ export default function InterviewRoom() {
       }
     },
   });
-  const { speak, hush: stopSpeaking, speakingId, start: startListening } = voice;
+  const { speak, hush, start: startListening } = voice;
+  const speakingId = voice.speakingId ?? readingId;
+
+  const stopSpeaking = useCallback(() => {
+    clearTimeout(reading.current);
+    setReadingId(null);
+    hush();
+  }, [hush]);
+
+  /** Says these lines one by one. Each appears on screen when its turn comes. */
+  const say = useCallback(
+    (lines) => {
+      clearTimeout(reading.current);
+      setReadingId(null);
+      setQueue(lines.map((m) => m.id));
+      if (localStorage.getItem(VOICE_KEY) !== "off") return speak(lines.map((m) => m.id));
+      const show = ([line, ...rest]) => {
+        if (!rest.length) return setReadingId(null);
+        setReadingId(line.id);
+        const wait = Math.min(READ_LIMIT_MS, line.text.split(/\s+/).length * READ_WORD_MS);
+        reading.current = setTimeout(() => show(rest), wait);
+      };
+      if (lines.length) show(lines);
+    },
+    [speak]
+  );
+  useEffect(() => () => clearTimeout(reading.current), []);
+
   const talking = useRef(false);
   useEffect(() => {
     talking.current = speakingId !== null;
@@ -123,12 +156,12 @@ export default function InterviewRoom() {
   const hasWorkspace = interview && interview.kind !== "THEORY";
 
   const begin = useCallback(
-    (messages) => {
+    (lines) => {
       setBegun(true);
       startListening();
-      if (localStorage.getItem(VOICE_KEY) !== "off") speak(currentLines(messages));
+      say(lines);
     },
-    [speak, startListening]
+    [say, startListening]
   );
 
   useEffect(() => {
@@ -144,7 +177,7 @@ export default function InterviewRoom() {
         if (data.seconds_left !== null) setEndsAt(Date.now() + data.seconds_left * 1000);
         // Browsers allow sound only after a click on this page load. Coming
         // from another page there was one; after a refresh, Continue is it.
-        if (navigator.userActivation?.hasBeenActive ?? route?.fresh) begin(data.messages);
+        if (navigator.userActivation?.hasBeenActive ?? route?.fresh) begin(currentLines(data.messages));
       })
       .catch((err) => {
         if (current) setLoadError(describeApiError(err, "Go back to your interviews and try again."));
@@ -182,7 +215,7 @@ export default function InterviewRoom() {
     // Time ran out while this reply was on its way, so what it asks is moot.
     if (!over && timeUp.current) return handleSkip(updated);
     if (over) voice.stop(); // first, so the closing line outlives the call
-    if (voiceOn) speak(lines);
+    say(lines);
     if (over) return finish();
     setBusy(null);
   }
@@ -285,7 +318,16 @@ export default function InterviewRoom() {
     );
   }
 
-  const workspaceReady = hasWorkspace && item && workspace?.itemId === item.id;
+  // Lines still waiting for the one before them to be said.
+  const waiting =
+    speakingId === null
+      ? []
+      : interview.messages.filter((m) => queue.includes(m.id) && m.id > speakingId);
+  const greeting =
+    waiting.length > 0 &&
+    interview.messages.some((m) => m.id === speakingId && m.kind === "GREETING");
+  // The starter code would give the question away while it is still hello.
+  const workspaceReady = hasWorkspace && item && workspace?.itemId === item.id && !greeting;
   const thinking = {
     answer: "",
     skip: "Finding the next one",
@@ -338,8 +380,7 @@ export default function InterviewRoom() {
 
         <Stage
           mood={mood}
-          number={item ? item.order + 1 : interview.items.length}
-          topic={item?.topic_label}
+          topic={greeting ? null : item?.topic_label}
           endsAt={endsAt}
           minutes={interview.duration_minutes}
           onTimeUp={handleTimeUp}
@@ -348,11 +389,15 @@ export default function InterviewRoom() {
 
         <Flex direction="column" className="iv-side">
           <ChatPanel
-            messages={interview.messages}
+            messages={interview.messages.filter((m) => !waiting.includes(m))}
             pending={pending}
             thinking={thinking !== undefined && (thinking || " ")}
             speakingId={speakingId}
-            onSpeak={(id) => speak([id])}
+            onSpeak={(id) => {
+              stopSpeaking();
+              setQueue([id]);
+              speak([id]);
+            }}
             onStop={stopSpeaking}
           >
             {(error || voice.speakerNotice || !assessed) && (
@@ -370,9 +415,9 @@ export default function InterviewRoom() {
           {item && !begun ? (
             <Flex className="iv-composer" direction="column" align="center" gap="3">
               <Text align="center">
-                OvynAI will repeat its last words, then it’s your turn. The clock is still running.
+                OvynAI will say the question again, then it’s your turn. The clock is still running.
               </Text>
-              <Button size="3" onClick={() => begin(interview.messages)}>
+              <Button size="3" onClick={() => begin(currentLines(interview.messages).slice(-1))}>
                 Carry on
               </Button>
             </Flex>
@@ -380,13 +425,14 @@ export default function InterviewRoom() {
             <Composer
               text={text}
               onChange={(value) => writeText(value, draft.current.byVoice && value !== "", value !== "")}
-              voice={voice}
+              voice={{ ...voice, speakingId }}
               autoSend={autoSend}
-              canSend={Boolean(text.trim() || voice.interim || workspaceChanged)}
+              canSend={!waiting.length && Boolean(text.trim() || voice.interim || workspaceChanged)}
               busy={busy !== null}
               sendLabel={workspaceChanged ? "Send with my work" : "Send answer"}
               onSend={() => handleSend()}
-              onSkip={() => handleSkip()}
+              skipLabel={waiting.length ? "Go to the question" : "Skip this one"}
+              onSkip={() => (waiting.length ? say(waiting) : handleSkip())}
             />
           ) : (
             busy !== "report" && (

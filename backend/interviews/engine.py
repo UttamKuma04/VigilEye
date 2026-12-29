@@ -29,8 +29,9 @@ MAX_QUESTION_LENGTH = 400
 # are slower; for anyone faster, more are added as the line runs out.
 MINUTES_PER_QUESTION = {bank.THEORY: 3, bank.CODING: 8, bank.SYSTEM_DESIGN: 12}
 MORE_AT_ONCE = 3
-# With less time than this left, a new question is not worth starting.
-SECONDS_WORTH_STARTING = {bank.THEORY: 60, bank.CODING: 240, bank.SYSTEM_DESIGN: 300}
+# Only in the final minute is it too late for another question. One left open
+# when time runs out does not count against the candidate.
+LAST_QUESTION_SECONDS = 60
 
 Item = InterviewItem.Status
 Msg = InterviewMessage
@@ -158,6 +159,13 @@ def _more_questions(interview, count):
     else:
         questions = pool
     unique = {q.key: q for q in questions if q.key not in here}
+    if not unique:
+        # Nothing left at this level and the model is out of reach. The session
+        # was booked by the clock, so carry on with other levels, then topics.
+        for topics in (interview.topics, None):
+            for q in bank.shuffled(interview.kind, None, topics, seen):
+                if q.key not in here:
+                    unique.setdefault(q.key, q)
     return list(unique.values())[:count]
 
 
@@ -201,7 +209,7 @@ def start(user, kind, difficulty, topics, minutes, job_title="", company="", job
 def _prepare_next(interview):
     """Gets the next question ready while the candidate waits for a reply anyway."""
     left = interview.seconds_left
-    if left is not None and left < SECONDS_WORTH_STARTING[interview.kind]:
+    if left is not None and left < LAST_QUESTION_SECONDS:
         return
     pending = interview.items.filter(status=Item.PENDING)
     item = pending.first()
@@ -251,7 +259,7 @@ def _goodbye(interview):
     left = interview.seconds_left
     if left == 0:
         reason = "That's all the time we have."
-    elif left is not None and left < SECONDS_WORTH_STARTING[interview.kind]:
+    elif left is not None and left < LAST_QUESTION_SECONDS:
         reason = "There isn't enough time left for another question, so let's stop here."
     else:
         reason = "That was my last question."
@@ -269,7 +277,7 @@ def _ask_next(interview):
     """Asks the next question, or says goodbye when time or questions have run out."""
     left = interview.seconds_left
     item = interview.items.filter(status=Item.PENDING).first()
-    if item is None or (left is not None and left < SECONDS_WORTH_STARTING[interview.kind]):
+    if item is None or (left is not None and left < LAST_QUESTION_SECONDS):
         _say(interview, Msg.Kind.CLOSING, _goodbye(interview))
         return
     item.status = Item.ACTIVE

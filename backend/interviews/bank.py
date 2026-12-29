@@ -90,11 +90,13 @@ def all_questions():
     return tuple(parse_bank(BANK_PATH.read_text(encoding="utf-8")))
 
 
-def find(kind, difficulty, topics=None):
+def find(kind, difficulty=None, topics=None):
     return [
         q
         for q in all_questions()
-        if q.kind == kind and q.difficulty == difficulty and (not topics or q.topic in topics)
+        if q.kind == kind
+        and (not difficulty or q.difficulty == difficulty)
+        and (not topics or q.topic in topics)
     ]
 
 

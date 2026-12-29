@@ -104,7 +104,7 @@ export default function InterviewSetup() {
       kind === "THEORY"
         ? "Your microphone comes on after each one."
         : "Your microphone stays on while you work.";
-    return `Questions ${how}, until your ${length} minutes are up. ${microphone}`;
+    return `A ${length} minute session with no set number of questions. They’re ${how}. ${microphone}`;
   }
 
   return (
@@ -331,8 +331,10 @@ function PastInterview({ interview, navigate }) {
         {job && <Text as="div">{job}</Text>}
         <Text as="div" color="gray">
           {formatDateTime(interview.started_at)}
-          {interview.duration_minutes && `, ${interview.duration_minutes} minutes`}, {count}{" "}
-          {count === 1 ? "question" : "questions"}
+          {", "}
+          {interview.duration_minutes
+            ? `${interview.duration_minutes} minutes`
+            : `${count} ${count === 1 ? "question" : "questions"}`}
           {active && ". Not finished yet"}
         </Text>
       </div>

@@ -17,6 +17,7 @@ export default function Composer({
   busy,
   sendLabel,
   onSend,
+  skipLabel,
   onSkip,
 }) {
   const field = useRef(null);
@@ -65,7 +66,7 @@ export default function Composer({
       />
       <Flex justify="end" gap="2" mt="3">
         <Button size="3" variant="soft" onClick={onSkip} disabled={busy}>
-          Skip this one
+          {skipLabel}
         </Button>
         <Button size="3" onClick={onSend} disabled={!canSend || busy} title="Ctrl + Enter">
           {sendLabel}

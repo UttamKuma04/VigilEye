@@ -15,12 +15,12 @@ const CAPTIONS = {
  * mouth moving, listening, looking up to think, or smiling at the end. Beside
  * code or a drawing it shrinks to a strip above the chat.
  */
-export default function Stage({ mood, number, topic, compact, endsAt, minutes, onTimeUp }) {
+export default function Stage({ mood, topic, compact, endsAt, minutes, onTimeUp }) {
   return (
     <div className="iv-stage" data-compact={compact} data-mood={mood}>
       <div className="iv-stage-top">
         <div>
-          <div className="vg-tnum">Question {number}</div>
+          {minutes && <div>{minutes} minute session</div>}
           <div>{topic}</div>
         </div>
         {endsAt && <SessionClock endsAt={endsAt} minutes={minutes} onExpire={onTimeUp} />}
