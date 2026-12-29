@@ -10,6 +10,7 @@ urlpatterns = [
     path("api/auth/", include("accounts.urls")),
     path("api/face/enroll/", FaceEnrollView.as_view(), name="face-enroll"),
     path("api/face/status/", FaceStatusView.as_view(), name="face-status"),
+    path("api/interviews/", include("interviews.urls")),
     path("api/", include("exams.urls")),
     path("api/", include("proctoring.urls")),
 ]

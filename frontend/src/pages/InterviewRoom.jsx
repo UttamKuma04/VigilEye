@@ -1,0 +1,390 @@
+import { SpeakerLoudIcon, SpeakerOffIcon } from "@radix-ui/react-icons";
+import { AlertDialog, Box, Button, Callout, Flex, IconButton, Text, Tooltip } from "@radix-ui/themes";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+import AppShell from "../components/AppShell";
+import ChatPanel from "../components/interview/ChatPanel";
+import CodeWorkspace from "../components/interview/CodeWorkspace";
+import Composer from "../components/interview/Composer";
+import DesignBoard from "../components/interview/DesignBoard";
+import useVoice from "../components/interview/useVoice";
+import { ErrorPanel, LoadingPanel } from "../components/PageState";
+import { describeApiError } from "../services/api";
+import {
+  DIFFICULTIES,
+  finishInterview,
+  getInterview,
+  KINDS,
+  sendAnswer,
+  skipQuestion,
+} from "../services/interviews";
+
+const VOICE_KEY = "interview-voice";
+const handsFreeKey = (kind) => `interview-handsfree-${kind}`;
+const draftKey = (item) => `interview-draft-${item.id}`;
+
+function startingWorkspace(kind, item) {
+  if (item.workspace) return item.workspace;
+  return kind === "CODING"
+    ? { code: item.starter_code, output: "" }
+    : { nodes: [], edges: [], notes: "" };
+}
+
+/** Off for coding and design by default: going quiet there means working. */
+function prefersHandsFree(kind) {
+  const saved = localStorage.getItem(handsFreeKey(kind));
+  return saved ? saved === "on" : kind === "THEORY";
+}
+
+/** Unsent work survives a refresh; it is only sent with an answer. */
+function loadDraft(kind, item) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(draftKey(item)));
+    if (saved) return saved;
+  } catch {
+    // An unreadable draft is the same as none.
+  }
+  return startingWorkspace(kind, item);
+}
+
+/** Compares by content: the server hands keys back in its own order. */
+function sameWork(a, b) {
+  const sorted = (_, v) =>
+    v && typeof v === "object" && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([x], [y]) => x.localeCompare(y)))
+      : v;
+  return JSON.stringify(a, sorted) === JSON.stringify(b, sorted);
+}
+
+const newInterviewerLines = (before, after) => {
+  const last = before.at(-1)?.id ?? 0;
+  return after.filter((m) => m.id > last && m.role === "INTERVIEWER").map((m) => m.id);
+};
+
+export default function InterviewRoom() {
+  const { interviewId } = useParams();
+  const { state: route } = useLocation();
+  const navigate = useNavigate();
+
+  const [interview, setInterview] = useState(null);
+  const [loadError, setLoadError] = useState("");
+  const [error, setError] = useState("");
+  const [assessed, setAssessed] = useState(true);
+  const [busy, setBusy] = useState(null); // null | "answer" | "skip" | "report"
+  const [pending, setPending] = useState(null);
+  const [voiceOn, setVoiceOn] = useState(() => localStorage.getItem(VOICE_KEY) !== "off");
+  const [handsFree, setHandsFree] = useState(false);
+  const [text, setText] = useState("");
+  const [workspace, setWorkspace] = useState(null); // { itemId, value }
+
+  // Dictated phrases can arrive while a send is already in progress, so the
+  // answer is read from here rather than from the render that started it.
+  const draft = useRef({ text: "", byVoice: false });
+
+  const writeText = useCallback((value, byVoice) => {
+    draft.current = { text: value, byVoice };
+    setText(value);
+  }, []);
+
+  const appendPhrase = useCallback(
+    (phrase) => {
+      const { text: sofar } = draft.current;
+      writeText(sofar && !/\s$/.test(sofar) ? `${sofar} ${phrase}` : sofar + phrase, true);
+    },
+    [writeText]
+  );
+
+  const voice = useVoice({
+    interviewId,
+    busy: busy !== null,
+    onPhrase: appendPhrase,
+    // Anything said while an answer is being sent waits in the composer.
+    onTurn: () => {
+      if (handsFree && busy === null && item && draft.current.text.trim()) {
+        handleSend({ settled: true });
+      }
+    },
+  });
+  const { speak, hush: stopSpeaking, speakingId } = voice;
+
+  const item = interview?.items.find((i) => i.status === "ACTIVE");
+  const hasWorkspace = interview && interview.kind !== "THEORY";
+
+  useEffect(() => {
+    let current = true;
+    getInterview(interviewId)
+      .then((data) => {
+        if (!current) return;
+        if (data.status === "COMPLETED") {
+          navigate(`/interviews/${interviewId}/report`, { replace: true });
+          return;
+        }
+        setInterview(data);
+        setHandsFree(prefersHandsFree(data.kind));
+        // Only straight after pressing Start: browsers block sound on a
+        // reload, and a returning candidate has the question on screen.
+        const begun = data.messages.some((m) => m.role !== "INTERVIEWER");
+        if (route?.fresh && !begun && localStorage.getItem(VOICE_KEY) !== "off") {
+          speak(newInterviewerLines([], data.messages));
+        }
+      })
+      .catch((err) => {
+        if (current) setLoadError(describeApiError(err, "Could not open this interview."));
+      });
+    return () => {
+      current = false;
+    };
+  }, [interviewId, navigate, route?.fresh, speak]);
+
+  // A new question brings its own workspace.
+  if (hasWorkspace && item && workspace?.itemId !== item.id) {
+    setWorkspace({ itemId: item.id, value: loadDraft(interview.kind, item) });
+  }
+
+  const changeWorkspace = useCallback((change) => {
+    setWorkspace((w) => ({ ...w, value: change(w.value) }));
+  }, []);
+
+  useEffect(() => {
+    if (!workspace) return;
+    localStorage.setItem(`interview-draft-${workspace.itemId}`, JSON.stringify(workspace.value));
+  }, [workspace]);
+
+  const workspaceChanged =
+    Boolean(hasWorkspace && item && workspace) &&
+    !sameWork(workspace.value, startingWorkspace(interview.kind, item));
+
+  function showUpdate(updated) {
+    const lines = newInterviewerLines(interview.messages, updated.messages);
+    updated.items
+      .filter((i) => i.status !== "ACTIVE")
+      .forEach((i) => localStorage.removeItem(draftKey(i)));
+    setInterview(updated);
+    const over = !updated.items.some((i) => i.status === "ACTIVE");
+    if (over) voice.stop(); // first, so the closing line outlives the call
+    if (voiceOn) speak(lines);
+    if (over) return finish();
+    setBusy(null);
+  }
+
+  /** Someone answered in another tab, or a reply was lost: show what is true now. */
+  async function recover(err, fallback) {
+    if (err.response?.status === 409) {
+      const fresh = await getInterview(interviewId).catch(() => null);
+      if (fresh) setInterview(fresh);
+    }
+    setError(describeApiError(err, fallback));
+    setBusy(null);
+  }
+
+  async function handleSend({ settled = false } = {}) {
+    stopSpeaking();
+    setError("");
+    setBusy("answer");
+    const leftover = settled ? "" : await voice.flush();
+    if (leftover) appendPhrase(leftover);
+    const answer = { ...draft.current, text: draft.current.text.trim() };
+    setPending({
+      text: answer.text || "Submitted my work without comment.",
+      has_workspace: workspaceChanged,
+    });
+    writeText("", false);
+    try {
+      const updated = await sendAnswer(interviewId, {
+        text: answer.text,
+        by_voice: answer.byVoice,
+        workspace: workspaceChanged ? workspace.value : null,
+        last_message_id: interview.messages.at(-1).id,
+      });
+      setPending(null);
+      setAssessed(updated.assessed);
+      showUpdate(updated);
+    } catch (err) {
+      setPending(null);
+      writeText(answer.text, answer.byVoice); // never lose what they said
+      recover(err, "Your answer was not sent.");
+    }
+  }
+
+  async function handleSkip() {
+    stopSpeaking();
+    setError("");
+    setBusy("skip");
+    try {
+      const updated = await skipQuestion(interviewId, interview.messages.at(-1).id);
+      writeText("", false);
+      showUpdate(updated);
+    } catch (err) {
+      recover(err, "Could not skip the question.");
+    }
+  }
+
+  async function finish() {
+    setError("");
+    setBusy("report");
+    voice.stop();
+    try {
+      await finishInterview(interviewId);
+      interview.items.forEach((i) => localStorage.removeItem(draftKey(i)));
+      navigate(`/interviews/${interviewId}/report`, { replace: true });
+    } catch (err) {
+      setError(describeApiError(err, "The report could not be written."));
+      setBusy(null);
+    }
+  }
+
+  function toggleHandsFree(on) {
+    setHandsFree(on);
+    localStorage.setItem(handsFreeKey(interview.kind), on ? "on" : "off");
+  }
+
+  function toggleVoice() {
+    const next = !voiceOn;
+    setVoiceOn(next);
+    localStorage.setItem(VOICE_KEY, next ? "on" : "off");
+    if (!next) stopSpeaking();
+  }
+
+  if (loadError || !interview) {
+    return (
+      <AppShell size="2">
+        {loadError ? (
+          <ErrorPanel title="Interview unavailable" message={loadError} />
+        ) : (
+          <LoadingPanel label="Opening your interview" />
+        )}
+      </AppShell>
+    );
+  }
+
+  const workspaceReady = hasWorkspace && item && workspace?.itemId === item.id;
+  const thinking = {
+    answer: "Interviewer is thinking",
+    skip: "Moving on",
+    report: "Writing your report. This takes a few seconds.",
+  }[busy];
+  const title = `${KINDS[interview.kind]}, ${DIFFICULTIES[interview.difficulty].toLowerCase()}`;
+
+  return (
+    <AppShell
+      fill
+      showIdentity={false}
+      eyebrow={title}
+      actions={
+        <>
+          <Tooltip content={voiceOn ? "Mute the interviewer" : "Unmute the interviewer"}>
+            <IconButton
+              variant="soft"
+              color="gray"
+              onClick={toggleVoice}
+              aria-pressed={!voiceOn}
+              aria-label="Mute the interviewer"
+            >
+              {voiceOn ? <SpeakerLoudIcon /> : <SpeakerOffIcon />}
+            </IconButton>
+          </Tooltip>
+          <EndButton onEnd={() => { stopSpeaking(); finish(); }} disabled={busy !== null} />
+        </>
+      }
+    >
+      <Box className="iv-room" data-split={Boolean(workspaceReady)}>
+        {workspaceReady &&
+          (interview.kind === "CODING" ? (
+            <CodeWorkspace key={item.id} item={item} value={workspace.value} onChange={changeWorkspace} />
+          ) : (
+            <DesignBoard key={item.id} value={workspace.value} onChange={changeWorkspace} />
+          ))}
+
+        <Flex direction="column" className="iv-side">
+          <Progress interview={interview} item={item} />
+          <ChatPanel
+            messages={interview.messages}
+            pending={pending}
+            thinking={thinking}
+            speakingId={speakingId}
+            onSpeak={(id) => speak([id])}
+            onStop={stopSpeaking}
+          >
+            {(error || voice.speakerNotice || !assessed) && (
+              <Callout.Root size="1" color={error ? "red" : "gray"} role={error ? "alert" : "status"}>
+                <Callout.Text>
+                  {error ||
+                    (!assessed
+                      ? "The AI interviewer could not be reached, so there was no follow-up. Your answer is saved and will be assessed in the report."
+                      : voice.speakerNotice)}
+                </Callout.Text>
+              </Callout.Root>
+            )}
+          </ChatPanel>
+
+          {item ? (
+            <Composer
+              text={text}
+              onChange={(value) => writeText(value, draft.current.byVoice && value !== "")}
+              voice={voice}
+              handsFree={handsFree}
+              onHandsFree={toggleHandsFree}
+              canSend={Boolean(text.trim() || voice.interim || workspaceChanged)}
+              busy={busy !== null}
+              sendLabel={workspaceChanged ? "Send with work" : "Send answer"}
+              onSend={() => handleSend()}
+              onSkip={handleSkip}
+            />
+          ) : (
+            busy !== "report" && (
+              <Flex className="iv-composer" justify="center">
+                <Button onClick={finish}>Get my report</Button>
+              </Flex>
+            )
+          )}
+        </Flex>
+      </Box>
+    </AppShell>
+  );
+}
+
+function Progress({ interview, item }) {
+  const number = item ? item.order + 1 : interview.items.length;
+  return (
+    <Flex align="center" justify="between" gap="3" className="iv-progress">
+      <Text size="2" weight="medium" className="vg-tnum">
+        Question {number} of {interview.question_count}
+      </Text>
+      {item && (
+        <Text size="1" color="gray" truncate>
+          {item.topic_label}
+        </Text>
+      )}
+    </Flex>
+  );
+}
+
+function EndButton({ onEnd, disabled }) {
+  return (
+    <AlertDialog.Root>
+      <AlertDialog.Trigger>
+        <Button variant="soft" color="red" disabled={disabled}>
+          End interview
+        </Button>
+      </AlertDialog.Trigger>
+      <AlertDialog.Content maxWidth="420px">
+        <AlertDialog.Title>End the interview now?</AlertDialog.Title>
+        <AlertDialog.Description size="2">
+          You will get a report on the questions you answered. You cannot come back to the rest.
+        </AlertDialog.Description>
+        <Flex gap="3" mt="4" justify="end">
+          <AlertDialog.Cancel>
+            <Button variant="soft" color="gray">
+              Keep going
+            </Button>
+          </AlertDialog.Cancel>
+          <AlertDialog.Action>
+            <Button color="red" onClick={onEnd}>
+              End and get report
+            </Button>
+          </AlertDialog.Action>
+        </Flex>
+      </AlertDialog.Content>
+    </AlertDialog.Root>
+  );
+}

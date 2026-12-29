@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     "exams",
     "proctoring",
     "evidence",
+    "interviews",
 ]
 
 MIDDLEWARE = [
@@ -200,3 +201,30 @@ FACE_LANDMARKER_MODEL = BASE_DIR / env(
 )
 
 EVIDENCE_RETENTION_DAYS = env.int("EVIDENCE_RETENTION_DAYS", default=30)
+
+# AI interviews: OpenAI conducts and assesses, Groq stands in if OpenAI fails,
+# Deepgram handles speech in both directions. All three stay server-side.
+OPENAI_API_KEY = env("OPENAI_API_KEY", default="")
+GROQ_API_KEY = env("GROQ_API_KEY", default="")
+DEEPGRAM_API_KEY = env("DEEPGRAM_API_KEY", default="")
+# Turns are waited on mid-conversation, so they use the quicker model.
+INTERVIEW_TURN_MODEL = env("INTERVIEW_TURN_MODEL", default="gpt-6-luna")
+INTERVIEW_REPORT_MODEL = env("INTERVIEW_REPORT_MODEL", default="gpt-6-sol")
+INTERVIEW_FALLBACK_MODEL = env("INTERVIEW_FALLBACK_MODEL", default="openai/gpt-oss-120b")
+DEEPGRAM_VOICE = env("DEEPGRAM_VOICE", default="aura-2-thalia-en")
+DEEPGRAM_LANGUAGE = env("DEEPGRAM_LANGUAGE", default="en")
+
+# The interviewer speaks with an Indian English voice from Sarvam when a key is
+# set (Deepgram has none), and with DEEPGRAM_VOICE otherwise or on failure.
+SARVAM_API_KEY = env("SARVAM_API_KEY", default="")
+SARVAM_VOICE = env("SARVAM_VOICE", default="roopa_en_conversational")
+
+# Optional live voice call (`manage.py interview_agent`). Without it, or once
+# LiveKit's free minutes run out, interviews use the push-to-talk voice path.
+LIVEKIT_URL = env("LIVEKIT_URL", default="")
+LIVEKIT_API_KEY = env("LIVEKIT_API_KEY", default="")
+LIVEKIT_API_SECRET = env("LIVEKIT_API_SECRET", default="")
+# LiveKit hands a call to any agent with this name, so environments sharing one
+# LiveKit project need different names or they answer each other's calls.
+INTERVIEW_AGENT_NAME = env("INTERVIEW_AGENT_NAME", default="interviewer")
+INTERVIEW_AGENT_URL = env("INTERVIEW_AGENT_URL", default="http://127.0.0.1:8091/")

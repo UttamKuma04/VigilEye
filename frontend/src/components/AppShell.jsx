@@ -9,7 +9,7 @@ import {
   Text,
   Tooltip,
 } from "@radix-ui/themes";
-import { Link } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { initials } from "../lib/format";
 import Logo from "./Logo";
@@ -24,12 +24,13 @@ export default function AppShell({
   actions,
   size = "3",
   showIdentity = true,
+  fill = false,
   children,
 }) {
   const { user, logout } = useAuth();
 
   return (
-    <Box className="vg-shell">
+    <Box className="vg-shell" data-fill={fill || undefined}>
       <Box asChild>
         <header className="vg-topbar">
           <Container size="4" px="5">
@@ -54,6 +55,18 @@ export default function AppShell({
 
               <Flex align="center" gap="3" flexShrink="0">
                 {actions}
+                {showIdentity && user?.role === "STUDENT" && (
+                  <Flex asChild gap="1">
+                    <nav aria-label="Main">
+                      <NavLink to="/student" className="vg-navlink">
+                        Exams
+                      </NavLink>
+                      <NavLink to="/interviews" className="vg-navlink">
+                        Interviews
+                      </NavLink>
+                    </nav>
+                  </Flex>
+                )}
                 {showIdentity && user && (
                   <>
                     <Flex align="center" gap="2" display={{ initial: "none", sm: "flex" }}>
@@ -94,9 +107,14 @@ export default function AppShell({
 
       <Box asChild flexGrow="1">
         <main>
-          <Container size={size} px="5" py="6">
-            {children}
-          </Container>
+          {/* `fill` is for workspaces that manage their own scrolling. */}
+          {fill ? (
+            children
+          ) : (
+            <Container size={size} px="5" py="6">
+              {children}
+            </Container>
+          )}
         </main>
       </Box>
     </Box>

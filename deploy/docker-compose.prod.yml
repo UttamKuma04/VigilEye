@@ -53,6 +53,16 @@ services:
       DATABASE_PORT: "5432"
       REDIS_URL: redis://redis:6379/0
       EVIDENCE_RETENTION_DAYS: ${EVIDENCE_RETENTION_DAYS:-30}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      DEEPGRAM_API_KEY: ${DEEPGRAM_API_KEY:-}
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      SARVAM_VOICE: ${SARVAM_VOICE:-roopa_en_conversational}
+      LIVEKIT_URL: ${LIVEKIT_URL:-}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
+      INTERVIEW_AGENT_NAME: interviewer-prod
+      INTERVIEW_AGENT_URL: http://agent:8091/
       BOOTSTRAP_PROCTOR: ${BOOTSTRAP_PROCTOR:-0}
       BOOTSTRAP_PROCTOR_USERNAME: ${BOOTSTRAP_PROCTOR_USERNAME:-}
       BOOTSTRAP_PROCTOR_PASSWORD: ${BOOTSTRAP_PROCTOR_PASSWORD:-}
@@ -64,6 +74,33 @@ services:
       - ../backend/ml_models:/app/ml_models:ro
       # Evidence must outlive container rebuilds.
       - media:/app/media
+
+  # Live voice interviews. Optional: start it with `--profile voice` once the
+  # LIVEKIT_* values are set. Without it, interviews use push-to-talk.
+  agent:
+    profiles: ["voice"]
+    build:
+      context: ../backend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    entrypoint: ["python", "manage.py", "interview_agent", "--host", "0.0.0.0"]
+    environment:
+      DEBUG: "False"
+      SECRET_KEY: ${SECRET_KEY}
+      DATABASE_ENGINE: postgres
+      DATABASE_NAME: ${DATABASE_NAME}
+      DATABASE_USER: ${DATABASE_USER}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD}
+      DATABASE_HOST: db
+      DATABASE_PORT: "5432"
+      DEEPGRAM_API_KEY: ${DEEPGRAM_API_KEY:-}
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      SARVAM_VOICE: ${SARVAM_VOICE:-roopa_en_conversational}
+      LIVEKIT_URL: ${LIVEKIT_URL:-}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
+      INTERVIEW_AGENT_NAME: interviewer-prod
 
   web:
     build:

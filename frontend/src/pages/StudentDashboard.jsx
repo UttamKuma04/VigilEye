@@ -1,5 +1,6 @@
 import {
   ArrowRightIcon,
+  ChatBubbleIcon,
   CheckCircledIcon,
   ClockIcon,
   FaceIcon,
@@ -81,6 +82,11 @@ export default function StudentDashboard() {
           ))}
         </Flex>
       )}
+
+      <Text as="div" size="3" weight="bold" mb="3" mt="6">
+        Practice
+      </Text>
+      <InterviewCard onOpen={() => navigate("/interviews")} />
     </AppShell>
   );
 }
@@ -120,6 +126,27 @@ function ExamCard({ exam, locked, onStart }) {
         ) : (
           startButton
         )}
+      </Flex>
+    </Card>
+  );
+}
+
+function InterviewCard({ onOpen }) {
+  return (
+    <Card size="3">
+      <Flex align="center" justify="between" gap="4" wrap="wrap">
+        <Box style={{ minWidth: "16rem", flex: 1 }}>
+          <Text as="div" size="4" weight="bold" mb="1">
+            AI mock interview
+          </Text>
+          <Text as="p" size="2" color="gray" style={{ margin: 0, maxWidth: "60ch" }}>
+            Answer backend theory, coding or system design questions out loud and get a
+            report at the end. No face check needed, and it does not affect your exams.
+          </Text>
+        </Box>
+        <Button size="3" variant="soft" onClick={onOpen}>
+          <ChatBubbleIcon /> Practise
+        </Button>
       </Flex>
     </Card>
   );

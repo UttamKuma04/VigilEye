@@ -8,6 +8,7 @@ import "@radix-ui/themes/styles.css";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/jetbrains-mono";
 import "./theme/tokens.css";
+import "./theme/interviews.css";
 
 import App from "./App.jsx";
 import { AuthProvider } from "./context/AuthContext.jsx";

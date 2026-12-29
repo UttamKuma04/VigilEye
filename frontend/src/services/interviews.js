@@ -1,0 +1,56 @@
+import api from "./api";
+
+export const KINDS = {
+  THEORY: "Theory",
+  CODING: "Coding",
+  SYSTEM_DESIGN: "System design",
+};
+
+export const DIFFICULTIES = { EASY: "Easy", MEDIUM: "Medium", HARD: "Hard" };
+
+const url = (id, action = "") => `/interviews/${id}/${action}`;
+
+export async function getInterviewOptions() {
+  return (await api.get("/interviews/options/")).data;
+}
+
+export async function listInterviews() {
+  return (await api.get("/interviews/")).data;
+}
+
+export async function startInterview(payload) {
+  return (await api.post("/interviews/", payload)).data;
+}
+
+export async function getInterview(id) {
+  return (await api.get(url(id))).data;
+}
+
+export async function sendAnswer(id, payload) {
+  return (await api.post(url(id, "answer/"), payload)).data;
+}
+
+export async function skipQuestion(id, lastMessageId) {
+  return (await api.post(url(id, "skip/"), { last_message_id: lastMessageId })).data;
+}
+
+/** Ends the interview and waits for the report. Safe to call again if it fails. */
+export async function finishInterview(id) {
+  return (await api.post(url(id, "finish/"))).data;
+}
+
+export async function getInterviewReport(id) {
+  return (await api.get(url(id, "report/"))).data;
+}
+
+/** Address and token for a live voice call; rejects with 503 when there is none. */
+export async function openVoiceCall(id) {
+  return (await api.post(url(id, "voice/"))).data;
+}
+
+export async function getMessageAudio(id, messageId) {
+  const { data } = await api.get(url(id, `messages/${messageId}/audio/`), {
+    responseType: "blob",
+  });
+  return data;
+}

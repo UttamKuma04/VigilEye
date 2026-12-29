@@ -1,16 +1,14 @@
 # Production-only additions on top of requirements.txt.
 #
-# These three are genuinely required to run outside DEBUG and were missing:
+# These are genuinely required to run outside DEBUG and were missing:
 #   psycopg        - settings.py selects the postgresql backend but nothing
 #                    could speak to it
 #   channels-redis - settings.py references RedisChannelLayer, which lives in
 #                    this package, so a REDIS_URL would ImportError on boot
-#   whitenoise     - serves the admin's static files with DEBUG=False
 -r requirements.txt
 
 psycopg[binary]==3.2.3
 channels-redis==4.2.1
-whitenoise==6.8.2
 
 # channels_redis 4.2.1 hard-codes a 5-second blocking BRPOP (core.py:104) to
 # poll for messages. redis-py 8.x changed socket timeout handling so that read

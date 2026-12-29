@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { useAuth } from "./context/AuthContext";
@@ -6,12 +7,17 @@ import ExamInstructions from "./pages/ExamInstructions";
 import ExamResult from "./pages/ExamResult";
 import FaceEnrollment from "./pages/FaceEnrollment";
 import IntegrityReport from "./pages/IntegrityReport";
+import InterviewReport from "./pages/InterviewReport";
+import InterviewSetup from "./pages/InterviewSetup";
 import Login from "./pages/Login";
 import ProctorDashboard from "./pages/ProctorDashboard";
 import ProctorExamAnalytics from "./pages/ProctorExamAnalytics";
 import ProctorSession from "./pages/ProctorSession";
 import Register from "./pages/Register";
 import StudentDashboard from "./pages/StudentDashboard";
+
+// Carries the code editor and whiteboard, which nothing else needs.
+const InterviewRoom = lazy(() => import("./pages/InterviewRoom"));
 
 function Home() {
   const { user } = useAuth();
@@ -70,6 +76,32 @@ export default function App() {
         element={
           <ProtectedRoute role="STUDENT">
             <IntegrityReport />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/interviews"
+        element={
+          <ProtectedRoute role="STUDENT">
+            <InterviewSetup />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/interviews/:interviewId"
+        element={
+          <ProtectedRoute role="STUDENT">
+            <Suspense fallback={null}>
+              <InterviewRoom />
+            </Suspense>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/interviews/:interviewId/report"
+        element={
+          <ProtectedRoute role="STUDENT">
+            <InterviewReport />
           </ProtectedRoute>
         }
       />
