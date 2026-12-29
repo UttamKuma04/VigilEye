@@ -9,7 +9,7 @@ OvynAI is a web app with two parts:
 
 This is a working prototype. The screenshots below are the real interface, filled with made-up people and a drawn camera picture.
 
-![Proctor view of one exam session, with live view, suspicion score and flag timeline](.github/screenshots/proctor-session.webp)
+![Landing page: "Practise the interview out loud"](.github/screenshots/landing.webp)
 
 **Contents:** [Exam proctoring](#exam-proctoring) · [AI mock interviews](#ai-mock-interviews) · [How it works](#how-it-works) · [Run it locally](#run-it-locally) · [Deploy](#deploy) · [Privacy](#privacy) · [Limits](#limits)
 
@@ -20,7 +20,7 @@ This is a working prototype. The screenshots below are the real interface, fille
 1. Register, give consent and enrol your face with three quick photos.
 2. Pick an exam. The app checks your browser, camera and microphone before it lets you start.
 3. Answer in fullscreen. Answers save as you choose them, and the exam submits itself when time runs out.
-4. See your result, plus an integrity report that lists what was flagged. You can add your own explanation to each flag.
+4. See your result and a list of anything that was flagged. You can add your own explanation to each flag.
 
 | Dashboard | Exam |
 | --- | --- |
@@ -28,9 +28,11 @@ This is a working prototype. The screenshots below are the real interface, fille
 
 ### For proctors
 
-The console lists every session, with the highest suspicion score first, and updates live. Opening a session shows the latest camera picture, what makes up the score, and a timeline of flags. Each flag has a short strip of frames from before and after it, and the proctor confirms or dismisses it.
+The console lists every session, with the highest score first, and updates live. Opening a session shows the latest camera picture, what makes up the score, and a timeline of flags. Each flag has a short strip of frames from before and after it, and the proctor confirms or dismisses it.
 
-![Proctor console listing exam sessions by suspicion score](.github/screenshots/proctor-console.webp)
+![Proctor console listing students by score](.github/screenshots/proctor-console.webp)
+
+![One student's exam, with the latest picture, the score and the list of flags](.github/screenshots/proctor-session.webp)
 
 There is also a page of answer analytics for each exam. It points out pairs of students who share unusual wrong answers, and very fast correct answers to hard questions.
 
@@ -195,7 +197,7 @@ npm run build                # in frontend/
 
 ## Deploy
 
-[`deploy/docker-compose.prod.yml`](deploy/docker-compose.prod.yml) runs PostgreSQL, Redis, the backend and Caddy on one server. Put the model files in `backend/ml_models/` and create `deploy/.env` with at least:
+[`deploy/docker-compose.prod.yml`](deploy/docker-compose.prod.yml) runs PostgreSQL, Redis, the backend, a daily cleanup and Caddy on one server. Put the model files in `backend/ml_models/` and create `deploy/.env` with at least:
 
 ```ini
 SECRET_KEY=            # python -c "import secrets; print(secrets.token_urlsafe(64))"
@@ -220,7 +222,7 @@ Add `--profile voice` after `docker compose` to run the voice agent as well. Cad
 - **Face enrolment stores numbers, not photos.** The enrolment pictures are discarded.
 - **No audio is saved.** Exams keep only what was detected, and interviews keep only the text.
 - **Exam pictures are limited.** The server keeps the latest camera picture and the frames around each flag. Only proctors can open them.
-- **Old evidence is deleted by a command.** `python manage.py purge_evidence --days 30` removes older frames. It does not run by itself, so schedule it.
+- **Flag pictures are deleted after 30 days.** The `cleanup` service in the Docker setup does this every day. Change the period with `EVIDENCE_RETENTION_DAYS`. Without Docker, schedule `python manage.py purge_evidence` yourself; add `--dry-run` to only count the pictures.
 - **Interviews use outside services.** Your voice goes to Deepgram, through LiveKit if it is on. Your answers go to OpenAI or Groq, and the interviewer's lines go to Sarvam or Deepgram to be spoken.
 
 ## Limits
@@ -228,5 +230,5 @@ Add `--profile voice` after `docker compose` to run the voice agent as well. Cad
 - A flag is a reason to look, not proof of cheating. Poor light, a weak camera or a noisy room can cause false flags.
 - Anyone can register as a proctor. Restrict this before using it with real students.
 - Some screenshot shortcuts never reach the browser, so they cannot be detected.
-- Automated tests cover the interviews only, not the proctoring.
+- Automated tests cover the interviews and the picture cleanup, not the proctoring itself.
 - Exams are multiple choice, and are created in the Django admin.

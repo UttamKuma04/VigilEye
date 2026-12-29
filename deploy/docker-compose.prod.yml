@@ -102,6 +102,37 @@ services:
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
       INTERVIEW_AGENT_NAME: interviewer-prod
 
+  # Students are told their flag pictures are deleted after 30 days. This is
+  # what does it: once at start, then daily. A failed run is retried, since
+  # the database may still be starting or migrating.
+  cleanup:
+    build:
+      context: ../backend
+    restart: unless-stopped
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        while true; do
+          until python manage.py purge_evidence; do sleep 300; done
+          sleep 86400
+        done
+    environment:
+      DEBUG: "False"
+      SECRET_KEY: ${SECRET_KEY}
+      DATABASE_ENGINE: postgres
+      DATABASE_NAME: ${DATABASE_NAME}
+      DATABASE_USER: ${DATABASE_USER}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD}
+      DATABASE_HOST: db
+      DATABASE_PORT: "5432"
+      EVIDENCE_RETENTION_DAYS: ${EVIDENCE_RETENTION_DAYS:-30}
+    volumes:
+      - media:/app/media
+
   web:
     build:
       context: ../frontend

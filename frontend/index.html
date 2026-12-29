@@ -9,13 +9,10 @@
       name="description"
       content="Practise backend interviews out loud with OvynAI and get a written report. Also runs proctored online exams, where a person reviews every flag."
     />
-    <!-- Matches the browser chrome to the panel behind it: the student
-         journey is light, the proctor console is dark. -->
-    <meta name="theme-color" content="#fcfcfd" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#111113" media="(prefers-color-scheme: dark)" />
-    <!-- An exam session is a private, authenticated surface; keep it out
-         of search indexes and out of referrer headers. -->
-    <meta name="robots" content="noindex, nofollow" />
+    <!-- The colour of the bar at the top of every page. -->
+    <meta name="theme-color" content="#ffffff" />
+    <!-- Exam addresses are private, so they stay out of referrer headers.
+         deploy/Caddyfile keeps them out of search engines. -->
     <meta name="referrer" content="same-origin" />
   </head>
   <body>

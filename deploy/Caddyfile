@@ -45,6 +45,11 @@
 
 	# Everything else is the single-page app.
 	handle {
+		# Search engines may list the landing page. Every other address is a
+		# sign-in form or someone's private page.
+		@private not path / /robots.txt /favicon.svg
+		header @private X-Robots-Tag "noindex, nofollow"
+
 		# index.html is the one file whose URL never changes between deploys.
 		# Served without a Cache-Control header, browsers cache it
 		# heuristically, which pins students to a stale bundle and means
